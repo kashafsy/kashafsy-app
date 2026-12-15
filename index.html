@@ -647,9 +647,9 @@ function adHTML(ad){
 function needLogin(){openM(`<div class="lgn"><h2>سجّل دخول أو أنشئ حساب</h2><p>الحساب ببلاش، وبيخلّيك تتابع اللاعبين والأندية، وتتفاعل وتصوّت، وتراسل، وتنشر لقطاتك.</p>
 ${GOOGLE_ON?'<button class="btn gh" data-google>الدخول بحساب Google</button><p class="meta">أو بالإيميل:</p>':''}
 <form class="f" id="lgF" style="text-align:start"><label class="field">إيميلك<input class="in" name="email" type="email" required autocomplete="email" dir="ltr" placeholder="name@gmail.com"></label>
-<div id="lgCode" hidden><p class="note" style="margin:0 0 8px">✉️ بعتنالك إيميل. افتحه وكبس على الرابط اللي فيه، بتدخل عالتطبيق مباشرة. (إذا وصلك رمز أرقام، اكتبه هون)</p><label class="field">الرمز (إذا وصلك)<input class="in" name="code" inputmode="numeric" autocomplete="one-time-code" dir="ltr" maxlength="10" placeholder="123456"></label></div>
-<p class="err" id="lgE"></p><button class="btn pri" type="submit" id="lgB">ابعتلي إيميل الدخول</button></form>
-<p class="note">ما في كلمة سر: منبعتلك إيميل دخول كل ما بدك تدخل. بتسجيلك بتوافق على <a href="#terms">شروط الاستخدام</a> و<a href="#privacy">سياسة الخصوصية</a>.</p></div>`)}
+<div id="lgCode" hidden><p class="note" style="margin:0 0 8px">✉️ بعتنالك رمز عالإيميل. اكتبه هون، أو كبس الرابط اللي بالإيميل. (إذا ما لقيته، شوف بالـ Spam)</p><label class="field">رمز الدخول<input class="in" name="code" inputmode="numeric" autocomplete="one-time-code" dir="ltr" maxlength="10" placeholder="123456"></label></div>
+<p class="err" id="lgE"></p><button class="btn pri" type="submit" id="lgB">ابعتلي رمز الدخول</button></form>
+<p class="note">ما في كلمة سر: منبعتلك رمز عالإيميل كل ما بدك تدخل. بتسجيلك بتوافق على <a href="#terms">شروط الاستخدام</a> و<a href="#privacy">سياسة الخصوصية</a>.</p></div>`)}
 document.addEventListener('submit',async e=>{if(!e.target||e.target.id!=='lgF')return;e.preventDefault();e.stopImmediatePropagation();
   const F=e.target,em=F.email.value.trim().toLowerCase(),E=$('#lgE'),B=$('#lgB');E.textContent='';
   if(!$('#lgCode').hidden){const code=F.code.value.replace(/\D/g,'');if(code.length<6){E.textContent='اكتب الرمز كامل.';return}
@@ -657,8 +657,8 @@ document.addEventListener('submit',async e=>{if(!e.target||e.target.id!=='lgF')r
     try{await KB.verify(em,code);location.hash='me';location.reload()}catch(x){B.disabled=false;B.textContent='ادخل';E.textContent='الرمز غلط أو خلص وقته. جرّب كمان مرة.'}return}
   if(!/^\S+@\S+\.\S+$/.test(em)){E.textContent='الإيميل مش صحيح.';return}
   B.disabled=true;B.textContent='عم نبعت…';
-  try{await KB.sendCode(em);$('#lgCode').hidden=false;F.email.readOnly=true;B.textContent='ادخل';F.code.focus();toast('بعتنالك إيميل ✉️ شوف كمان بالـ Spam')}
-  catch(x){B.textContent='ابعتلي إيميل الدخول';E.textContent=x.status===429?'طلبت رموز كتير. استنى شوي وجرّب.':'ما قدرنا نبعت الرمز. تأكد من الإيميل وجرّب كمان مرة.'}
+  try{await KB.sendCode(em);$('#lgCode').hidden=false;F.email.readOnly=true;B.textContent='ادخل';F.code.focus();toast('بعتنالك رمز عالإيميل ✉️')}
+  catch(x){B.textContent='ابعتلي رمز الدخول';E.textContent=x.status===429?'طلبت رموز كتير. استنى شوي وجرّب.':'ما قدرنا نبعت الرمز. تأكد من الإيميل وجرّب كمان مرة.'}
   finally{B.disabled=false}},true);
 const hideMinor=p=>!me&&minor(p);
 const firstName=n=>String(n||'').trim().split(/\s+/)[0]||'';
