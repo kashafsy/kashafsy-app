@@ -1044,7 +1044,8 @@ function renderMe(){
   $('#meB').innerHTML=queue+`${mp.length||mc.length||mk.length?`<div class="mine">${mp.map(pCard).join('')}${mk.map(kCard).join('')}${mc.map(c=>`<button class="ccard" data-go="c-${esc(c.id)}"><span class="av club">${av(c)}</span><div><h3>${esc(c.name)}</h3><p class="meta">${esc(LVL[c.level]||'')} · ${esc(TC(c.city))}</p></div></button>`).join('')}</div>${themeBox()}<h2 class="t">${T("أضف حساباً آخر")}</h2>`:themeBox()+'<p>'+T("ماذا تريد أن تفعل؟")+'</p>'}
   <div class="choose"><button data-newp><b>${T("أنا لاعب")}</b><span class="meta">${T("أنشئ ملفك الشخصي وانشر أهدافك")}</span></button><button data-newc><b>${T("أنا نادٍ")}</b><span class="meta">${T("انشر إعلانات وابحث عن لاعبين")}</span></button><button data-newk style="grid-column:1/-1"><b>${T("أنا مدرب")}</b><span class="meta">${T("اعرض خبرتك وشهاداتك ودع الأندية تجدك")}</span></button></div>
   ${isStandalone()?'':'<button class="btn gh" data-install style="width:100%;margin-top:18px">'+T("📲 ثبّت كشّاف على شاشتك الرئيسية")+'</button>'}
-  <p class="note" style="text-align:center;margin-top:18px">${T("مسجّل الدخول بـ")} <span dir="ltr">${esc(KB.email())}</span> · <button class="lnk" data-logout>${T("تسجيل خروج")}</button></p>
+  <p class="note" style="text-align:center;margin-top:18px">${T("مسجّل الدخول بـ")} <span dir="ltr">${esc(KB.email())}</span></p>
+  <button class="btn" data-logout style="width:100%;background:var(--red);color:#fff;border:0;font-weight:700">${T("تسجيل خروج")}</button>
   <p class="note" style="text-align:center"><a href="#terms">${T("شروط الاستخدام")}</a> · <a href="#privacy">${T("سياسة الخصوصية")}</a> · <button class="lnk" data-lang>🌐 ${LANG==='ar'?'English':''+T("العربية")+''}</button></p>`;
 }
 
