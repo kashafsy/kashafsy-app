@@ -45,6 +45,8 @@ h2.t{font:400 clamp(26px,4vw,34px)/1.1 Lalezar,sans-serif;margin:18px 0 12px}
 .top .wrap{display:flex;align-items:center;gap:10px;min-height:60px}
 .brand{font:400 32px/1 Lalezar,sans-serif;margin-inline-end:auto;color:#fff;text-decoration:none}
 .brand span{color:var(--y)}
+.langb{height:36px;min-width:48px;padding:0 12px;border-radius:99px;border:1px solid rgb(255 255 255/.4);background:rgb(255 255 255/.14);color:#fff;font:700 14px/1 system-ui,sans-serif;letter-spacing:.5px;cursor:pointer}
+.langb:active{transform:scale(.96)}
 .ib{position:relative;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:#fff;background:rgb(255 255 255/.12)}
 .ib svg{width:22px;height:22px}
 .dot{position:absolute;top:4px;inset-inline-end:4px;min-width:18px;height:18px;border-radius:99px;background:var(--y);color:#1a1500;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 4px}
@@ -60,6 +62,7 @@ h2.t{font:400 clamp(26px,4vw,34px)/1.1 Lalezar,sans-serif;margin:18px 0 12px}
 </style>
 <header class="top"><div class="wrap">
   <a class="brand" href="#home">كشّا<span>ف</span></a>
+  <button class="langb" id="langB" data-lang type="button">EN</button>
 </div></header>
 <nav class="tabs" aria-label="الأقسام">
   <a href="#home" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9H3z"/></svg>الرئيسية</a>
@@ -462,6 +465,7 @@ const CITY_EN={"دمشق": "Damascus", "ريف دمشق": "Rural Damascus", "ح�
 const T=s=>LANG==='ar'?s:(EN[s]!==undefined?EN[s]:s);
 const TC=c=>LANG==='ar'?(c||''):(CITY_EN[c]||c||'');
 document.documentElement.lang=LANG;document.documentElement.dir=LANG==='ar'?'rtl':'ltr';
+{const lb=document.getElementById('langB');if(lb){lb.textContent=LANG==='ar'?'EN':'AR';lb.setAttribute('aria-label',LANG==='ar'?'English':'العربية')}}
 if(LANG==='en'){
   const tr=v=>{const k=v.trim();return k&&EN[k]!==undefined?v.replace(k,EN[k]):v};
   document.title=tr(document.title);
