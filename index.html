@@ -295,7 +295,7 @@ form.f{display:grid;gap:12px;margin-top:12px}
 
 <style>
 /* login prompt */
-.lgn{text-align:center;display:grid;gap:10px;padding-top:10px}.lgn p{margin:0;color:var(--mute)}.lgn .acts{justify-content:center}
+.gbtn{background:#fff;color:#1f1f1f;border:1px solid #dadce0;display:flex;align-items:center;justify-content:center;gap:10px;font-weight:700}.lgn{text-align:center;display:grid;gap:10px;padding-top:10px}.lgn p{margin:0;color:var(--mute)}.lgn .acts{justify-content:center}
 /* owner actions under header */
 .oacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:8px;margin-top:10px}
 .oacts .btn{min-height:40px;padding:6px 8px;font-size:14px;white-space:normal;line-height:1.2;text-align:center}
@@ -451,7 +451,7 @@ h2.t{letter-spacing:.2px}
 /* ===== كشّاف: الاتصال بـ Supabase (بدون مكتبات) ===== */
 const SB_URL='https://htkpxrcrpvtaklaegjgp.supabase.co';
 const SB_KEY='sb_publishable_52590jumF112-DpvH1ZnwQ_7QPb9y6L';
-const GOOGLE_ON=false; // بيصير true باليوم الخامس بعد ما نفعّل Google
+const GOOGLE_ON=true;
 const blobUrl=id=>SB_URL+'/storage/v1/object/public/media/'+String(id||'').split('/').map(encodeURIComponent).join('/');
 const KB=(()=>{
   const LS='kashaf_sess';let sess=null;
@@ -645,7 +645,7 @@ function adHTML(ad){
   <div class="acts">${c.demo?'<span class="tag demo" style="padding:8px">رقم تجريبي</span>':c.phone?`<a class="btn wa" target="_blank" rel="noopener" href="${esc(wa(c.phone,msg))}">تقدّم عالواتساب</a>`:`<button class="btn wa" data-req="c:${esc(c.id)}">تقدّم</button>`}${me&&c.ownerId===me?`<button class="btn gh" data-closead="${esc(ad.id)}">سكّر الإعلان</button>`:''}${admin&&c.ownerId!==me?`<button class="mini" data-delad="${esc(ad.id)}">حذف</button>`:''}</div></div>`;
 }
 function needLogin(){openM(`<div class="lgn"><h2>سجّل دخول أو أنشئ حساب</h2><p>الحساب ببلاش، وبيخلّيك تتابع اللاعبين والأندية، وتتفاعل وتصوّت، وتراسل، وتنشر لقطاتك.</p>
-${GOOGLE_ON?'<button class="btn gh" data-google>الدخول بحساب Google</button><p class="meta">أو بالإيميل:</p>':''}
+${GOOGLE_ON?'<button class="btn gbtn" data-google><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.2-.1-2.3-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.2-.1-2.3-.4-3.5z"/></svg> الدخول بحساب Google</button><p class="meta">أو بالإيميل:</p>':''}
 <form class="f" id="lgF" style="text-align:start"><label class="field">إيميلك<input class="in" name="email" type="email" required autocomplete="email" dir="ltr" placeholder="name@gmail.com"></label>
 <div id="lgCode" hidden><p class="note" style="margin:0 0 8px">✉️ بعتنالك رمز عالإيميل. اكتبه هون، أو كبس الرابط اللي بالإيميل. (إذا ما لقيته، شوف بالـ Spam)</p><label class="field">رمز الدخول<input class="in" name="code" inputmode="numeric" autocomplete="one-time-code" dir="ltr" maxlength="10" placeholder="123456"></label></div>
 <p class="err" id="lgE"></p><button class="btn pri" type="submit" id="lgB">ابعتلي رمز الدخول</button></form>
