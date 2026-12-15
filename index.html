@@ -36,7 +36,7 @@ h2.t{font:400 clamp(26px,4vw,34px)/1.1 Lalezar,sans-serif;margin:18px 0 12px}
 .note{font-size:13px;color:var(--mute);margin:8px 0 0}
 .empty{grid-column:1/-1;text-align:center;padding:28px 16px;color:var(--mute);background:var(--card);border:1px dashed var(--line);border-radius:18px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-#chatB.ping{animation:chping .6s 2}@keyframes chping{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}}</style>
+#chatB.ping{animation:chping .6s 2}@keyframes chping{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}}.phead .clink{color:#ffd23f}.clink{color:var(--g,#17944e);font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}</style>
 </head>
 <body>
 
@@ -844,7 +844,7 @@ function pCard(p){
   if(hideMinor(p))return `<button class="pcard" data-go="p-${esc(p.id)}"><div class="stripe"><span class="pos">${esc(POSS[p.pos]||'')} · ${esc(POS[p.pos]||'')}</span><span class="pav">${esc(firstName(p.name).charAt(0))}</span></div><div class="bd"><h3>${esc(firstName(p.name))} <span class="tag minor">${T("تحت 18")}</span></h3><p class="meta">${esc(TC(p.city))}</p><p class="meta">${T("سجّل الدخول لرؤية التفاصيل")}</p></div></button>`;
   return `<button class="pcard" data-go="p-${esc(p.id)}"><div class="stripe"><span class="pos">${esc(POSS[p.pos]||'')} · ${esc(POS[p.pos]||'')}</span><span class="pav">${av(p)}</span></div>
   <div class="bd"><h3>${esc(p.name)}${p.verified?' <span class="tag">'+T("✓ موثّق")+'</span>':''}${p.demo?' <span class="tag demo">'+T("تجريبي")+'</span>':''}${fTag(p)}${pendTag(p)}</h3>
-  <p class="meta">${a!==null?a+' '+T("سنة ·")+' ':''}${esc(TC(p.city))} · ${p.club?esc(p.club):'<span class="tag free">'+T("بدون نادٍ")+'</span>'}</p>
+  <p class="meta">${a!==null?a+' '+T("سنة ·")+' ':''}${esc(TC(p.city))} · ${p.club?clubLink(p):'<span class="tag free">'+T("بدون نادٍ")+'</span>'}</p>
   <div class="stats"><div><b>${+p.matches||0}</b><small>${T("مباراة")}</small></div><div><b>${+p.goals||0}</b><small>${T("هدف")}</small></div><div><b>${+p.assists||0}</b><small>${T("صناعة")}</small></div></div></div></button>`;
 }
 const openAds=()=>ads.filter(a=>a.open!==false&&clubs.some(c=>c.id===a.clubId)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
@@ -928,6 +928,8 @@ function waClubForm(cid,adId){
   <label class="field">${T("الرسالة")}<textarea class="in" name="msg" rows="8" maxlength="700">${esc(waTemplate(ft,fp,c,ad))}</textarea></label>
   <p class="err" id="fErr"></p><button class="btn wa">${T("افتح واتساب وأرسل")}</button></form>`)}
 const directOK=(tt,x)=>!(tt==='p'&&minor(x))&&(x.contactPref?x.contactPref==='app':!x.phone);
+function clubOf(x){if(!x||!x.club)return null;const n=String(x.club).trim(),c=x.clubId&&clubs.find(c=>c.id===x.clubId&&String(c.name||'').trim()===n);if(c)return c;const m=clubs.filter(c=>String(c.name||'').trim()===n);return m.length===1?m[0]:null}
+function clubLink(x){const c=clubOf(x);return c?`<span class="clink" role="link" tabindex="0" data-cgo="c-${esc(c.id)}">${esc(x.club)} ›</span>`:esc(x.club)}
 function contactBtn(tt,x){
   if(me&&!canFrom(tt).length&&myProfiles().length)return '';
   const r0=myReq(x.id);
@@ -1009,11 +1011,11 @@ function renderProf(){
     const a=age(x),mn=minor(x);
     const phone=mn?x.guardianPhone:x.phone;
     const msg=`${T("مرحباً، اطّلعت على الملف الشخصي لـ")} ${x.name} ${T("في كشّاف.")}`;
-    $('#profB').innerHTML=`<div class="phead">${pmenu}<div class="num">${canSeeAv(x)?avImg(x):esc(POSS[x.pos]||'')}</div><div><h1>${esc(x.name)}</h1><p>${esc(POS[x.pos]||'')} · ${a!==null?a+' '+T("سنة")+'':''} · ${esc(TC(x.city))}${fTag(x)}</p><p>${x.club?esc(x.club):'<span class="tag free">'+T("بدون نادٍ، جاهز للانتقال")+'</span>'} ${x.verified?'<span class="tag">'+T("✓ موثّق")+'</span>':''} ${winsOf(x.id)?`<span class="tag free">${T("🏆 هدف الأسبوع ×")}${winsOf(x.id)}</span>`:''} ${x.demo?'<span class="tag demo" style="color:#fff">'+T("تجريبي")+'</span>':''}</p>${hstats(type,x,fN)}${frow}${viewsLine(x,mine)}</div></div>
+    $('#profB').innerHTML=`<div class="phead">${pmenu}<div class="num">${canSeeAv(x)?avImg(x):esc(POSS[x.pos]||'')}</div><div><h1>${esc(x.name)}</h1><p>${esc(POS[x.pos]||'')} · ${a!==null?a+' '+T("سنة")+'':''} · ${esc(TC(x.city))}${fTag(x)}</p><p>${x.club?clubLink(x):'<span class="tag free">'+T("بدون نادٍ، جاهز للانتقال")+'</span>'} ${x.verified?'<span class="tag">'+T("✓ موثّق")+'</span>':''} ${winsOf(x.id)?`<span class="tag free">${T("🏆 هدف الأسبوع ×")}${winsOf(x.id)}</span>`:''} ${x.demo?'<span class="tag demo" style="color:#fff">'+T("تجريبي")+'</span>':''}</p>${hstats(type,x,fN)}${frow}${viewsLine(x,mine)}</div></div>
     ${mine?ownerRow(type):''}
     ${mine&&minor(x)&&!x.guardianPhone?`<div class="warn" style="margin:10px 0">⚠️ ${T("ملفك غير مكتمل: أضف رقم وليّ أمرك أو شخص كفيل عمره فوق 18 سنة، لتتمكن من قبول طلبات التواصل من الأندية والمدربين.")} <button class="lnk" data-editp>${T("أضف الرقم")}</button></div>`:''}
     ${mine?complBox(type,x):''}
-    ${about(x.id,x.bio,`<dl class="info"><dt>${T("المركز")}</dt><dd>${esc(POS[x.pos]||'')}</dd><dt>${T("الجنس")}</dt><dd>${esc(GEN[x.gender]||'—')}</dd><dt>${T("القدم")}</dt><dd>${esc(FOOT[x.foot]||'—')}</dd><dt>${T("الطول")}</dt><dd>${x.height?esc(x.height)+' '+T("سم")+'':'—'}</dd><dt>${T("مواليد")}</dt><dd>${esc(x.birthYear||'—')}</dd><dt>${T("المدينة")}</dt><dd>${esc(TC(x.city))}</dd><dt>${T("النادي الحالي")}</dt><dd>${esc(x.club||''+T("بدون نادي")+'')}</dd><dt>${T("النادي السابق")}</dt><dd>${esc(x.prevClub||'—')}</dd></dl>`)}
+    ${about(x.id,x.bio,`<dl class="info"><dt>${T("المركز")}</dt><dd>${esc(POS[x.pos]||'')}</dd><dt>${T("الجنس")}</dt><dd>${esc(GEN[x.gender]||'—')}</dd><dt>${T("القدم")}</dt><dd>${esc(FOOT[x.foot]||'—')}</dd><dt>${T("الطول")}</dt><dd>${x.height?esc(x.height)+' '+T("سم")+'':'—'}</dd><dt>${T("مواليد")}</dt><dd>${esc(x.birthYear||'—')}</dd><dt>${T("المدينة")}</dt><dd>${esc(TC(x.city))}</dd><dt>${T("النادي الحالي")}</dt><dd>${x.club?clubLink(x):T("بدون نادي")}</dd><dt>${T("النادي السابق")}</dt><dd>${esc(x.prevClub||'—')}</dd></dl>`)}
     <div class="two-col"><div>${(()=>{const pd=deals.filter(d=>d.playerId===x.id).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));return pd.length?`<h2 class="t" style="margin-top:0">${T("انتقالات")}</h2><div class="grid" style="margin-bottom:18px">${pd.map(d=>dealHTML(d)).join('')}</div>`:''})()}<h2 class="t" style="margin-top:0">${T("الأهداف واللقطات")}</h2><div class="feed">${ps.map(postHTML).join('')||'<div class="empty">'+T("لم ينشر لقطات بعد.")+'</div>'}</div></div>
     <div class="panel">
     ${mn?`<div class="warn">${T("اللاعب دون 18 سنة: يكون التواصل مع وليّ أمره")}${x.guardianName?' ('+esc(x.guardianName)+')':''} ${T("فقط.")}</div>`:''}
@@ -1247,6 +1249,7 @@ function closeMenus(except){document.querySelectorAll('.menu').forEach(m=>{if(m!
 document.addEventListener('click',async e=>{
   if(e.target.id==='mS'){closeM();return}
   const mc=e.target.closest('.mc');if(mc){goCity(mc.dataset.city);return}
+  const cg=e.target.closest('[data-cgo]');if(cg){closeM();location.hash=cg.dataset.cgo;return}
   if(!e.target.closest('.mw'))closeMenus();
   const dm=e.target.closest('[data-menu]');if(dm){const m=document.getElementById('mn-'+dm.dataset.menu);const open=m.hidden;closeMenus(m);m.hidden=!open;dm.setAttribute('aria-expanded',open);return}
   if(e.target.closest('.menu a'))closeMenus();
@@ -1414,7 +1417,7 @@ document.addEventListener('submit',async e=>{
   }
   if(F.id==='dF'){
     const p=players.find(x=>x.id===v('pid'));if(!p&&!v('pname')){err.textContent=''+T("اختر لاعباً أو اكتب اسمه.")+'';return}
-    b.disabled=true;await db.collection('deals').doc(newId('d')).set({clubId:F.dataset.cid,playerId:p?p.id:'',playerName:p?p.name:v('pname').slice(0,50),pos:v('pos')||(p?p.pos:''),note:v('note').slice(0,80),createdAt:Date.now()});closeM();toast(p&&p.ownerId!==me?T("أُرسلت الصفقة إلى اللاعب، وستُنشر بعد موافقته ✓"):''+T("أُعلنت الصفقة ✓")+'');location.hash='home';
+    b.disabled=true;await db.collection('deals').doc(newId('d')).set({...(p&&p.ownerId!==me?{status:'pending'}:{}),clubId:F.dataset.cid,playerId:p?p.id:'',playerName:p?p.name:v('pname').slice(0,50),pos:v('pos')||(p?p.pos:''),note:v('note').slice(0,80),createdAt:Date.now()});closeM();toast(p&&p.ownerId!==me?T("أُرسلت الصفقة إلى اللاعب، وستُنشر بعد موافقته ✓"):''+T("أُعلنت الصفقة ✓")+'');location.hash='home';
   }
   if(F.id==='poF'){
     const file=F.file.files[0];if(!file&&!v('cap')){err.textContent=''+T("اكتب شيئاً أو اختر ملفاً.")+'';return}
