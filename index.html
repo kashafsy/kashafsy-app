@@ -1083,7 +1083,7 @@ function renderMe(){
 }
 
 function openM(h,full){$('#mB').innerHTML=h;$('#mS .sheet').classList.toggle('full',!!full);$('#mS').hidden=false;document.body.style.overflow='hidden'}
-function closeM(){$('#mS').hidden=true;document.body.style.overflow=''}
+function closeM(){$('#mS').hidden=true;const cb=document.getElementById('chBox');if(cb)cb.removeAttribute('id');document.body.style.overflow=''}
 function playerForm(p){p=p||{};openM(`<h2>${p.id?''+T("تعديل الملف الشخصي")+'':''+T("ملف شخصي للاعب")+''}</h2>
   <form class="f" id="pF" data-id="${esc(p.id||'')}" novalidate>
   <div class="two"><label class="field">${T("الاسم الكامل")}<input class="in" name="name" required maxlength="50" value="${esc(p.name||'')}"></label>
@@ -1434,7 +1434,8 @@ document.addEventListener('submit',async e=>{
 
 /* ===== المحادثة داخل التطبيق ===== */
 let messages=[],msgSeen=null;
-function newMsgAlert(){if(!me)return;const open=(document.getElementById('chBox')||{}).dataset;
+const chOpen=()=>{const b=document.getElementById('chBox'),m=document.getElementById('mS');return b&&m&&!m.hidden?b:null};
+function newMsgAlert(){if(!me)return;const open=(chOpen()||{}).dataset;
   if(!msgSeen){msgSeen=new Set(messages.map(m=>m.id));return}
   const fresh=messages.filter(m=>!msgSeen.has(m.id)&&convOK(creqs.find(x=>x.id===m.creqId)));fresh.forEach(m=>msgSeen.add(m.id));
   const l=fresh.filter(m=>m.ownerId!==me&&!(open&&open.rid===m.creqId)&&mts(m)>lastRead(m.creqId));
@@ -1463,7 +1464,7 @@ function chatList(){const el=document.getElementById('chatList');if(!el)return;
 function chatBody(r){const l=convMsgs(r.id);
   return l.length?l.map(m=>`<div class="msg ${m.ownerId===me?'me':'th'}">${esc(m.text)}<small>${ago(m.at)}${m.ownerId!==me?` · <button class="lnk" style="font-size:11px;color:inherit" data-report="message:${esc(m.id)}">${T("إبلاغ")}</button>`:''}</small></div>`).join(''):`<p class="meta" style="text-align:center">${T("لا توجد رسائل بعد. اكتب أول رسالة 👋")}</p>`}
 let chatT=0;
-setInterval(()=>{if(me&&document.visibilityState==='visible'&&!document.getElementById('chBox')){KB.poke('messages');KB.poke('creqs')}},8000);
+setInterval(()=>{if(me&&document.visibilityState==='visible'&&!chOpen()){KB.poke('messages');KB.poke('creqs')}},8000);
 document.addEventListener('visibilitychange',()=>{if(me&&document.visibilityState==='visible'){KB.poke('creqs');KB.poke('messages')}});
 function openChat(id){const r=creqs.find(x=>x.id===id);if(!convOK(r))return;const o=convOther(r);
   openM(`<h2 style="display:flex;align-items:center;gap:10px"><span class="av${o.t==='c'?' club':''}" style="width:38px;height:38px">${o.x?av(o.x):'؟'}</span>${o.x?`<button class="lnk" style="font-size:inherit;font-weight:700;color:inherit" data-go="${o.t}-${esc(o.x.id)}">${esc(o.x.name)}</button>`:T("حساب محذوف")}</h2>
@@ -1471,9 +1472,9 @@ function openChat(id){const r=creqs.find(x=>x.id===id);if(!convOK(r))return;cons
   <form class="chf" id="chF" data-rid="${esc(id)}" novalidate><textarea class="in" name="text" rows="1" maxlength="1000" placeholder="${T("اكتب رسالة…")}"></textarea><button class="btn pri">${T("إرسال")}</button></form>
   <p class="err" id="fErr"></p>
   <p class="note" style="text-align:center;margin:6px 0 0">${T("لا تشارك كلمات سر أو معلومات بنكية، ولا تحوّل أموالاً لأحد.")} ${r.toOwner===me?` · <button class="lnk" data-chend="${esc(id)}">${T("إنهاء المحادثة")}</button>`:''}</p>`,true);
-  markRead(id);updateBell();chatList();scrollChat();clearInterval(chatT);chatT=setInterval(()=>{if(!document.getElementById('chBox')||$('#mS').hidden){clearInterval(chatT);return}KB.poke('messages')},3000)}
-function scrollChat(){const b=document.getElementById('chBox');if(b)b.scrollTop=b.scrollHeight}
-function refreshChat(){const b=document.getElementById('chBox');if(b){const r=creqs.find(x=>x.id===b.dataset.rid);if(r){const atEnd=b.scrollHeight-b.scrollTop-b.clientHeight<60;b.innerHTML=chatBody(r);markRead(r.id);if(atEnd)scrollChat()}}
+  markRead(id);updateBell();chatList();scrollChat();clearInterval(chatT);chatT=setInterval(()=>{if(!chOpen()||$('#mS').hidden){clearInterval(chatT);return}KB.poke('messages')},3000)}
+function scrollChat(){const b=chOpen();if(b)b.scrollTop=b.scrollHeight}
+function refreshChat(){const b=chOpen();if(b){const r=creqs.find(x=>x.id===b.dataset.rid);if(r){const atEnd=b.scrollHeight-b.scrollTop-b.clientHeight<60;b.innerHTML=chatBody(r);markRead(r.id);if(atEnd)scrollChat()}}
   chatList();updateBell()}
 document.addEventListener('submit',async e=>{if(!e.target||e.target.id!=='chF')return;e.preventDefault();e.stopImmediatePropagation();
   const F=e.target,E=document.getElementById('fErr'),txt=(F.text.value||'').trim();if(!txt)return;
