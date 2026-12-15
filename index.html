@@ -45,7 +45,7 @@ h2.t{font:400 clamp(26px,4vw,34px)/1.1 Lalezar,sans-serif;margin:18px 0 12px}
 .top .wrap{display:flex;align-items:center;gap:10px;min-height:60px}
 .brand{font:400 32px/1 Lalezar,sans-serif;margin-inline-end:auto;color:#fff;text-decoration:none}
 .brand span{color:var(--y)}
-.chat{display:flex;flex-direction:column;gap:6px;max-height:52vh;overflow:auto;padding:6px 2px 10px}.msg{max-width:80%;padding:8px 12px;border-radius:16px;white-space:pre-wrap;word-break:break-word;font-size:15px;line-height:1.45}.msg small{display:block;font-size:11px;opacity:.7;margin-top:2px}.msg.me{align-self:flex-start;background:var(--g);color:#fff;border-end-start-radius:4px}.msg.th{align-self:flex-end;background:var(--soft);border-end-end-radius:4px}.chf{display:flex;gap:8px;align-items:flex-end}.chf textarea{flex:1;min-height:44px;max-height:120px}.cl{display:flex;gap:10px;align-items:center;width:100%;text-align:start;padding:10px 4px;border:0;border-bottom:1px solid rgb(127 127 127/.18);background:none;cursor:pointer;color:inherit;font:inherit}.cl .av{width:42px;height:42px;flex:none}.cl div{flex:1;min-width:0}.cl small{display:block;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ub{background:var(--red);color:#fff;border-radius:99px;font-size:12px;font-weight:700;min-width:22px;height:22px;display:grid;place-items:center;padding:0 6px}
+.chat{display:flex;flex-direction:column;gap:6px;max-height:52vh;overflow:auto;padding:6px 2px 10px}.sheet.full{height:92vh;height:92dvh;display:flex;flex-direction:column;overflow:hidden}.sheet.full #mB{flex:1;display:flex;flex-direction:column;min-height:0}.sheet.full .chat{flex:1;max-height:none;min-height:0}.msg{max-width:80%;padding:8px 12px;border-radius:16px;white-space:pre-wrap;word-break:break-word;font-size:15px;line-height:1.45}.msg small{display:block;font-size:11px;opacity:.7;margin-top:2px}.msg.me{align-self:flex-start;background:var(--g);color:#fff;border-end-start-radius:4px}.msg.th{align-self:flex-end;background:var(--soft);border-end-end-radius:4px}.chf{display:flex;gap:8px;align-items:flex-end}.chf textarea{flex:1;min-height:44px;max-height:120px}.cl{display:flex;gap:10px;align-items:center;width:100%;text-align:start;padding:10px 4px;border:0;border-bottom:1px solid rgb(127 127 127/.18);background:none;cursor:pointer;color:inherit;font:inherit}.cl .av{width:42px;height:42px;flex:none}.cl div{flex:1;min-width:0}.cl small{display:block;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ub{background:var(--red);color:#fff;border-radius:99px;font-size:12px;font-weight:700;min-width:22px;height:22px;display:grid;place-items:center;padding:0 6px}
 .langb{height:36px;min-width:48px;padding:0 12px;border-radius:99px;border:1px solid rgb(255 255 255/.4);background:rgb(255 255 255/.14);color:#fff;font:700 14px/1 system-ui,sans-serif;letter-spacing:.5px;cursor:pointer}
 .langb:active{transform:scale(.96)}
 .topb{display:flex;gap:8px;align-items:center;margin-inline-start:auto}.chatb{position:relative;min-width:44px;padding:0;display:grid;place-items:center}.cdot{position:absolute;top:-5px;inset-inline-end:-5px;background:var(--red);color:#fff;border-radius:99px;font:700 11px/18px system-ui,sans-serif;min-width:18px;height:18px;padding:0 5px;box-shadow:0 0 0 2px rgb(15 122 62)}.cl.unr b{font-weight:800}.cl.unr small{opacity:1;font-weight:600}
@@ -521,7 +521,7 @@ const KB=(()=>{
     try{const rows=await req('/rest/v1/contacts?select=id,data');contacts={};(rows||[]).forEach(r=>contacts[r.id]=r.data||{})}catch(e){}
     try{const rows=await req('/rest/v1/avpending?select=id,data');avp={};(rows||[]).forEach(r=>avp[r.id]=r.data||{})}catch(e){}}
   async function pull(c){const s=subs[c];if(!s)return;
-    try{let docs=(await req('/rest/v1/'+c+'?select=id,data&order=created_at.desc&limit=5000')||[]).map(r=>({...(r.data||{}),id:r.id}));
+    try{let docs=(await req('/rest/v1/'+c+'?select=id,data,created_at&order=created_at.desc&limit=5000')||[]).map(r=>({...(r.data||{}),id:r.id,_ts:Date.parse(r.created_at)||0}));
       if(SPLIT[c])docs=docs.map(d=>contacts[d.id]?{...d,...contacts[d.id],id:d.id}:d);
       if(PROF[c])docs=docs.map(d=>avp[d.id]&&avp[d.id].avatarId?{...d,avatarId:avp[d.id].avatarId,avatarStatus:'pending'}:d);
       cache[c]=docs;const sig=JSON.stringify(docs);s.ok=true;if(sig===s.sig)return;s.sig=sig;
@@ -536,7 +536,7 @@ const KB=(()=>{
   function collection(c){return{
     onSnapshot(cb,err){(subs[c]=subs[c]||{cbs:[],errs:[]});subs[c].cbs.push(cb);if(err)subs[c].errs.push(err);clearTimeout(pullT);pullT=setTimeout(pullAll,0);return()=>{}},
     doc(id){return{
-      async set(data){const d={...data};delete d.id;let priv=null;
+      async set(data){const d={...data};delete d.id;delete d._ts;let priv=null;
         if(SPLIT[c]){priv={};SPLIT[c].forEach(k=>{if(k in d){priv[k]=d[k]||'';delete d[k]}})}
         await req('/rest/v1/'+c+'?on_conflict=id',{method:'POST',headers:{...J,Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({id,data:d})});
         if(priv&&Object.keys(priv).length)await req('/rest/v1/contacts?on_conflict=id',{method:'POST',headers:{...J,Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({id,data:priv})});
@@ -1078,7 +1078,7 @@ function renderMe(){
   <p class="note" style="text-align:center"><a href="#terms">${T("شروط الاستخدام")}</a> · <a href="#privacy">${T("سياسة الخصوصية")}</a> · <a href="#impressum">Impressum</a> · <button class="lnk" data-lang>🌐 ${LANG==='ar'?'English':''+T("العربية")+''}</button></p>`;
 }
 
-function openM(h){$('#mB').innerHTML=h;$('#mS').hidden=false;document.body.style.overflow='hidden'}
+function openM(h,full){$('#mB').innerHTML=h;$('#mS .sheet').classList.toggle('full',!!full);$('#mS').hidden=false;document.body.style.overflow='hidden'}
 function closeM(){$('#mS').hidden=true;document.body.style.overflow=''}
 function playerForm(p){p=p||{};openM(`<h2>${p.id?''+T("تعديل الملف الشخصي")+'':''+T("ملف شخصي للاعب")+''}</h2>
   <form class="f" id="pF" data-id="${esc(p.id||'')}" novalidate>
@@ -1431,29 +1431,31 @@ const convMinor=r=>r.toType==='p'&&(()=>{const t=profOf('p',r.toId);return t?min
 const convOK=r=>r&&r.status==='accepted'&&!convMinor(r);
 const myConvs=()=>me?creqs.filter(r=>convOK(r)&&(r.fromUid===me||r.toOwner===me)):[];
 const convOther=r=>r.fromUid===me?{t:r.toType,x:profOf(r.toType,r.toId)}:{t:r.fromType,x:profOf(r.fromType,r.fromId)};
-const lastRead=id=>{try{return +localStorage.getItem('kashaf.read.'+id)||0}catch(e){return 0}};
-const markRead=id=>{try{localStorage.setItem('kashaf.read.'+id,Date.now())}catch(e){}};
-const convMsgs=id=>messages.filter(m=>m.creqId===id).sort((a,b)=>(a.at||0)-(b.at||0));
-const unreadOf=r=>convMsgs(r.id).filter(m=>m.ownerId!==me&&(m.at||0)>lastRead(r.id)).length;
+const mts=m=>m._ts||m.at||0;
+const lastRead=id=>{try{return +localStorage.getItem('kashaf.rd.'+id)||0}catch(e){return 0}};
+const convMsgs=id=>messages.filter(m=>m.creqId===id).sort((a,b)=>mts(a)-mts(b));
+const markRead=id=>{const l=convMsgs(id),t=l.length?mts(l[l.length-1]):0;try{if(t>lastRead(id))localStorage.setItem('kashaf.rd.'+id,t)}catch(e){}};
+const unreadOf=r=>convMsgs(r.id).filter(m=>m.ownerId!==me&&mts(m)>lastRead(r.id)).length;
 const unreadAll=()=>myConvs().reduce((n,r)=>n+unreadOf(r),0);
 function chatList(){const el=document.getElementById('chatList');if(!el)return;
   if(!me){el.innerHTML='<div class="empty">'+T("سجّل الدخول لرؤية محادثاتك.")+'<div class="acts" style="justify-content:center;margin-top:12px"><button class="btn pri" data-lgn>'+T("سجّل الدخول")+'</button></div></div>';return}
   const cs=myConvs();
   if(!cs.length){el.innerHTML='<div class="empty">'+T("لا توجد محادثات بعد. عندما يُقبل طلب مراسلة، تظهر المحادثة هنا.")+'</div>';return}
   const last=r=>{const l=convMsgs(r.id);return l[l.length-1]};
-  cs.sort((a,b)=>((last(b)||{}).at||b.at2||0)-((last(a)||{}).at||a.at2||0));
+  cs.sort((a,b)=>(last(b)?mts(last(b)):(b.at2||0))-(last(a)?mts(last(a)):(a.at2||0)));
   el.innerHTML=`<div class="panel">${cs.map(r=>{const o=convOther(r),l=last(r),u=unreadOf(r);
     return `<button class="cl${u?' unr':''}" data-chat="${esc(r.id)}"><span class="av${o.t==='c'?' club':''}" aria-hidden="true">${o.x?av(o.x):'؟'}</span><div><b>${o.x?esc(o.x.name):T("حساب محذوف")}</b><small>${l?esc((l.ownerId===me?T("أنت:")+' ':'')+l.text):T("ابدأ المحادثة")}</small></div><span class="meta" style="font-size:12px;flex:none">${ago(l?l.at:(r.at2||r.at))}</span>${u?`<span class="ub">${u}</span>`:''}</button>`}).join('')}</div>`}
 function chatBody(r){const l=convMsgs(r.id);
   return l.length?l.map(m=>`<div class="msg ${m.ownerId===me?'me':'th'}">${esc(m.text)}<small>${ago(m.at)}${m.ownerId!==me?` · <button class="lnk" style="font-size:11px;color:inherit" data-report="message:${esc(m.id)}">${T("إبلاغ")}</button>`:''}</small></div>`).join(''):`<p class="meta" style="text-align:center">${T("لا توجد رسائل بعد. اكتب أول رسالة 👋")}</p>`}
 let chatT=0;
+setInterval(()=>{if(me&&document.visibilityState==='visible'&&!document.getElementById('chBox'))KB.poke('messages')},8000);
 function openChat(id){const r=creqs.find(x=>x.id===id);if(!convOK(r))return;const o=convOther(r);
   openM(`<h2 style="display:flex;align-items:center;gap:10px"><span class="av${o.t==='c'?' club':''}" style="width:38px;height:38px">${o.x?av(o.x):'؟'}</span>${o.x?`<button class="lnk" style="font-size:inherit;font-weight:700;color:inherit" data-go="${o.t}-${esc(o.x.id)}">${esc(o.x.name)}</button>`:T("حساب محذوف")}</h2>
   <div class="chat" id="chBox" data-rid="${esc(id)}">${chatBody(r)}</div>
   <form class="chf" id="chF" data-rid="${esc(id)}" novalidate><textarea class="in" name="text" rows="1" maxlength="1000" placeholder="${T("اكتب رسالة…")}"></textarea><button class="btn pri">${T("إرسال")}</button></form>
   <p class="err" id="fErr"></p>
-  <p class="note" style="text-align:center;margin:6px 0 0">${T("لا تشارك كلمات سر أو معلومات بنكية، ولا تحوّل أموالاً لأحد.")} ${r.toOwner===me?` · <button class="lnk" data-chend="${esc(id)}">${T("إنهاء المحادثة")}</button>`:''}</p>`);
-  markRead(id);updateBell();chatList();scrollChat();clearInterval(chatT);chatT=setInterval(()=>{if(!document.getElementById('chBox')){clearInterval(chatT);return}KB.poke('messages')},4000)}
+  <p class="note" style="text-align:center;margin:6px 0 0">${T("لا تشارك كلمات سر أو معلومات بنكية، ولا تحوّل أموالاً لأحد.")} ${r.toOwner===me?` · <button class="lnk" data-chend="${esc(id)}">${T("إنهاء المحادثة")}</button>`:''}</p>`,true);
+  markRead(id);updateBell();chatList();scrollChat();clearInterval(chatT);chatT=setInterval(()=>{if(!document.getElementById('chBox')||$('#mS').hidden){clearInterval(chatT);return}KB.poke('messages')},3000)}
 function scrollChat(){const b=document.getElementById('chBox');if(b)b.scrollTop=b.scrollHeight}
 function refreshChat(){const b=document.getElementById('chBox');if(b){const r=creqs.find(x=>x.id===b.dataset.rid);if(r){const atEnd=b.scrollHeight-b.scrollTop-b.clientHeight<60;b.innerHTML=chatBody(r);markRead(r.id);if(atEnd)scrollChat()}}
   chatList();updateBell()}
