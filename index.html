@@ -114,7 +114,6 @@ h2.t{font:400 clamp(26px,4vw,34px)/1.1 Lalezar,sans-serif;margin:18px 0 12px}
     <div id="hDeals"></div>
     <div class="feed" id="feed" style="margin-top:18px"></div>
     <p class="note" style="text-align:center"><a href="#terms">شروط الاستخدام</a> · <a href="#privacy">سياسة الخصوصية</a></p>
-    <p class="note">نسخة تجريبية: الحسابات المعلَّمة بـ «تجريبي» وصورها أمثلة للعرض، مش لاعبين أو أندية حقيقية.</p>
   </div>
 </section>
 
@@ -330,6 +329,8 @@ form.f{display:grid;gap:12px;margin-top:12px}
 .chip2:hover,.chip2:focus-visible{background:light-dark(#d5ecdd,#1f3d2a)}
 .cardimg{width:100%;height:auto;border-radius:16px;display:block;margin-top:10px;box-shadow:var(--sh)}
 /* gotw strip, suggestions, join, full-width posts */
+.gsoon .gtxt b{display:flex;align-items:center;gap:8px}.tag.soon{background:var(--y);color:#111;font-size:12px}.ginfo{width:30px;height:30px;border-radius:50%;background:var(--y);color:#111;display:grid;place-items:center;font:800 17px/1 sans-serif;flex:none;margin-inline-start:auto}
+.cm{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid rgb(127 127 127/.18)}.cm .av{width:34px;height:34px;flex:none;font-size:13px}.cm .cb{flex:1;min-width:0}.cm .cb b button{all:unset;cursor:pointer;font-weight:700}.cm .cb p{margin:2px 0 0;white-space:pre-wrap;word-break:break-word}.cm .cb small{opacity:.65;font-size:12px}.cm .ca{display:flex;gap:6px;align-items:flex-start}.cmb{all:unset;cursor:pointer;font-size:14px;opacity:.85;padding:6px 4px}.cmlist{max-height:50vh;overflow:auto;margin:6px 0 10px}
 .gstrip{all:unset;box-sizing:border-box;cursor:pointer;width:100%;max-width:620px;margin:0 auto;display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:var(--r,20px);background:linear-gradient(160deg,#101a12,#1f2d14);color:#fff;box-shadow:var(--sh)}
 div.gstrip{cursor:default}
 .gtxt{display:grid;gap:2px;flex:1;min-width:0}.gtxt b{font:400 22px/1.15 Lalezar,sans-serif;color:var(--y)}.gtxt small{opacity:.85;font-size:13px}.gsp{font:500 12px "IBM Plex Sans Arabic",sans-serif;color:#fff;opacity:.8}
@@ -490,17 +491,20 @@ const KB=(()=>{
 
   /* ---- البيانات ---- */
   const SPLIT={players:['phone','guardianPhone'],coaches:['phone']}; // أرقام مخفية بجدول contacts
-  const subs={},cache={},T={};let contacts={},pullT=null,busy=false;
-  async function loadContacts(){if(!sess){contacts={};return}
-    try{const rows=await req('/rest/v1/contacts?select=id,data');contacts={};(rows||[]).forEach(r=>contacts[r.id]=r.data||{})}catch(e){}}
+  const PROF={players:1,coaches:1,clubs:1};
+  const subs={},cache={},T={};let contacts={},avp={},pullT=null,busy=false;
+  async function loadContacts(){if(!sess){contacts={};avp={};return}
+    try{const rows=await req('/rest/v1/contacts?select=id,data');contacts={};(rows||[]).forEach(r=>contacts[r.id]=r.data||{})}catch(e){}
+    try{const rows=await req('/rest/v1/avpending?select=id,data');avp={};(rows||[]).forEach(r=>avp[r.id]=r.data||{})}catch(e){}}
   async function pull(c){const s=subs[c];if(!s)return;
     try{let docs=(await req('/rest/v1/'+c+'?select=id,data&order=created_at.desc&limit=5000')||[]).map(r=>({...(r.data||{}),id:r.id}));
       if(SPLIT[c])docs=docs.map(d=>contacts[d.id]?{...d,...contacts[d.id],id:d.id}:d);
+      if(PROF[c])docs=docs.map(d=>avp[d.id]&&avp[d.id].avatarId?{...d,avatarId:avp[d.id].avatarId,avatarStatus:'pending'}:d);
       cache[c]=docs;const sig=JSON.stringify(docs);s.ok=true;if(sig===s.sig)return;s.sig=sig;
       s.cbs.forEach(cb=>cb({docs:docs.map(d=>({id:d.id,data:()=>{const{id,...r}=d;return r}}))}))}
     catch(e){if(!s.ok){s.ok=true;s.errs.forEach(f=>f(e))}}}
   async function pullAll(){if(busy)return;busy=true;try{await loadContacts();await Promise.all(Object.keys(subs).map(pull))}finally{busy=false}}
-  const soon=c=>{clearTimeout(T[c]);T[c]=setTimeout(async()=>{if(SPLIT[c])await loadContacts();pull(c)},150)};
+  const soon=c=>{clearTimeout(T[c]);T[c]=setTimeout(async()=>{if(SPLIT[c]||PROF[c])await loadContacts();pull(c)},150)};
   setInterval(()=>{if(document.visibilityState==='visible')pullAll()},20000);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pullAll()});
 
@@ -524,7 +528,8 @@ const KB=(()=>{
     const ext=((file.name||'').split('.').pop()||'').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,5)||(file.type.split('/')[1]||'bin');
     const path=sess.uid+'/'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)+'.'+ext;
     await req('/storage/v1/object/media/'+path,{method:'POST',headers:{'Content-Type':file.type||'application/octet-stream','cache-control':'31536000'},body:file});
-    return{id:path}}};
+    return{id:path}},
+    async delete(id){if(!sess||!id)return;await req('/storage/v1/object/media/'+String(id).split('/').map(encodeURIComponent).join('/'),{method:'DELETE'})}};
 
   return{db:{collection},assets,authErr,
     uid:()=>sess&&sess.uid||null,email:()=>sess&&sess.email||'',
@@ -551,8 +556,15 @@ const genSel=(val)=>`<label class="field">الجنس<select class="in" name="gen
 const fTag=x=>x.gender==='f'?' <span class="tag fem">سيدات</span>':'';
 const COL={p:'players',c:'clubs',k:'coaches'},ATYPE={p:'player',c:'club',k:'coach'},PFX={player:'p',club:'c',coach:'k'};
 const YEAR=new Date().getFullYear();
+const normAr=t=>String(t||'').toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/(.)\1+/g,'$1');
+const BADX=new Set(['كس','كسك','كسه','كسها','كسمك','كسختك','كسامك','طيز','طيزك','طيزه','زب','زبك','زبي','زبه','زبو','زبر','اير','ايري','ايرك','عير','عيري','عرص','معرص','عرصه','شرموط','شرموطه','شراميط','قحبه','قحاب','منيوك','منيوكه','منايك','نيك','نيكك','ينيك','انيك','نيكه','منيك','متناك','منتاك','لوطي','لواط','سكس','نيج','كحبه','fuck','fucking','fck','fuk','bitch','shit','porn','sex','kos','kosomak','kosomk','ksomak','sharmouta','sharmota','sharmoota','ayre','ayri','zeb','zebi','nik','neek'].map(normAr));
+const BADS=['شرموط','منيوك','منايك','قحب','كسمك','كسختك','كسامك','sharmout','sharmot','kosomak'].map(normAr);
+function hasBad(t){const n=normAr(t);if(BADS.some(b=>n.includes(b)))return true;
+  return n.split(/[^a-z\u0621-\u064A]+/).some(w=>{if(!w)return false;const f=[w];const a=w.replace(/^(وال|بال|فال|كال|لل|ال|يا|و|ف|ب|ل)/,'');if(a.length>=3)f.push(a);
+    [w,a].forEach(x=>{const b=x.replace(/(كم|هم|ها|ات|ين|ك|ه|ي|و)$/,'');if(b.length>=3)f.push(b)});return f.some(x=>BADX.has(x))})}
+const BADMSG='في كلمة مش مناسبة. كشّاف مكان محترم للكل 🙏';
 const RX={fire:'🔥',ball:'⚽',clap:'👏'};
-let follows=[],reports=[],views=[],creqs=[],ftab='all',ftabSet=0;const aboutOpen=new Set(),viewedSet=new Set();
+let comments=[],follows=[],reports=[],views=[],creqs=[],ftab='all',ftabSet=0;const aboutOpen=new Set(),viewedSet=new Set();
 let players=[],clubs=[],coaches=[],ads=[],posts=[],reacts=[],polls=[],votes=[],deals=[],db=null,user=null,assets=null,me=null,admin=false,loaded=false,cur=null;
 let f={q:'',pos:'',city:'',age:'',gen:'',free:false,sort:'new'};
 const $=s=>document.querySelector(s);
@@ -595,7 +607,8 @@ function thumb(p){if(p.kind==='demo')return pitch(p.v);if(!p.assetId)return '';c
 function gotwFull(){const b={innerHTML:''};gotwInto(b);return b.innerHTML}
 function refreshGotwModal(){const g=document.querySelector('#mB .gotw');if(g)g.innerHTML=gotwFull()}
 function renderGotw(){
-  const el=$('#gotw'),P=curPoll();
+  const el=$('#gotw');el.innerHTML=`<button class="gstrip gsoon" data-gotwinfo aria-label="هدف الأسبوع، قريباً. اعرف أكتر"><span class="gtxt"><b>🔒 هدف الأسبوع <span class="tag soon">قريباً</span></b><small>تصويت أسبوعي على أحلى هدف بكشّاف</small></span><span class="ginfo" aria-hidden="true">!</span></button>`;return;
+  const P=curPoll();
   if(!P){el.innerHTML=admin?`<div class="gstrip"><span class="gtxt"><b>هدف الأسبوع</b><small>ما في تصويت هلّق</small></span><button class="btn yl sm" data-gotw>ابدأ تصويت</button></div>`:'';return}
   if(P.open){const cs=P.candidates.map(id=>posts.find(p=>p.id===id)).filter(Boolean),n=votes.filter(v=>v.week===P.week&&P.candidates.includes(v.postId)).length,my=me&&votes.find(v=>v.id===P.week+'-'+hash(me));
     el.innerHTML=`<button class="gstrip" data-gotw><span class="gtxt"><b>هدف الأسبوع${P.sponsor?' <small class="gsp">برعاية '+esc(P.sponsor)+'</small>':''}</b><small>${my?'صوّتت ✓ · ':'صوّت لأحلى لقطة · '}${n} صوت</small></span><span class="gthumbs">${cs.map(p=>`<span class="gth">${thumb(p)}</span>`).join('')}</span></button>`;return}
@@ -629,12 +642,23 @@ function reportForm(tt,tid){if(!me){needLogin();return}openM(`<h2>إبلاغ</h2
   <label class="field">السبب<select class="in" name="reason"><option>محتوى مخلّ بالآداب</option><option>إساءة أو تنمّر</option><option>حساب مزيّف أو انتحال شخصية</option><option>معلومات أو إحصائيات كاذبة</option><option>قاصر بدون موافقة الأهل</option><option>احتيال أو طلب مصاري</option><option>شي تاني</option></select></label>
   <label class="field">تفاصيل (اختياري)<textarea class="in" name="det" rows="3" maxlength="300"></textarea></label>
   <p class="err" id="fErr"></p><button class="btn pri">أرسل البلاغ</button></form>`)}
+const cmOf=pid=>comments.filter(c=>c.postId===pid&&(c.status!=='hidden'||admin||(me&&c.ownerId===me))).sort((a,b)=>(a.at||0)-(b.at||0));
+function cmList(pid){const p=posts.find(x=>x.id===pid),l=cmOf(pid);
+  return l.length?l.map(c=>{const a=profOf(c.asType,c.asId),canDel=me&&(c.ownerId===me||(p&&p.ownerId===me)||admin);
+    return `<div class="cm"><span class="av${c.asType==='c'?' club':''}" aria-hidden="true">${a?av(a):'؟'}</span><div class="cb"><b>${a?`<button data-go="${c.asType}-${esc(a.id)}">${esc(a.name)}</button>`:'حساب محذوف'}</b> <small>${ago(c.at)}${c.status==='hidden'?' · مخفي بسبب بلاغات':''}</small><p>${esc(c.text)}</p></div><div class="ca">${canDel?`<button class="mini" data-delcm="${esc(c.id)}">حذف</button>`:''}${me&&c.ownerId!==me?`<button class="mini" data-report="comment:${esc(c.id)}">إبلاغ</button>`:''}</div></div>`}).join(''):'<p class="meta">لسّا ما في تعليقات. كون أول واحد!</p>'}
+function cmModal(pid){const mine=myProfiles();
+  openM(`<h2>التعليقات</h2><div class="cmlist" id="cmBox" data-pid="${esc(pid)}">${cmList(pid)}</div>
+  ${!me?'<button class="btn pri" data-lgn>سجّل دخول لتعلّق</button>':!mine.length?'<p class="note">لازم يكون عندك بروفايل لتعلّق. <a href="#me">اعمل بروفايلك</a></p>':`<form class="f" id="cmF" data-pid="${esc(pid)}" novalidate>
+  ${mine.length>1?`<label class="field">باسم<select class="in" name="as">${mine.map(([t,x])=>`<option value="${t}:${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select></label>`:`<input type="hidden" name="as" value="${mine[0][0]}:${esc(mine[0][1].id)}">`}
+  <label class="field">تعليقك<textarea class="in" name="text" rows="2" maxlength="300" required></textarea></label>
+  <p class="err" id="fErr"></p><button class="btn pri">علّق</button></form>`}`)}
+function refreshCm(){const b=document.getElementById('cmBox');if(b)b.innerHTML=cmList(b.dataset.pid)}
 function postHTML(p){
   const a=author(p);if(!a||!visible(p))return '';
   const isC=p.authorType==='club';
   return `<article class="post"><div class="ph"><span class="av${isC?' club':''}" aria-hidden="true">${av(a)}</span><div><button data-go="${PFX[p.authorType]||'p'}-${esc(a.id)}">${esc(a.name)}</button>${a.demo?' <span class="tag demo">تجريبي</span>':''}<small>${esc(sub2(p.authorType,a)||'')} · ${esc(a.city)} · ${ago(p.createdAt)}</small></div>${menu('post-'+p.id,[me&&p.ownerId===me?mi(`data-delmypost="${esc(p.id)}"`,'حذف منشوري',1):'',me&&p.ownerId!==me?mi(`data-report="post:${esc(p.id)}"`,'إبلاغ عن المنشور',1):'',admin&&p.ownerId!==me?mi(`data-delpost="${esc(p.id)}"`,'حذف (مشرف)',1):''])}</div>
   ${p.kind==='text'?'':`<div class="md">${media(p)}</div>`}
-  <div class="pc">${p.status==='pending'?`<p class="pend">بانتظار موافقة الإدارة، ما حدا غيرك ${admin?'وغير المشرف ':''}بيشوفه هلّق.</p>`:''}${p.caption?`<p>${esc(p.caption)}</p>`:''}<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${p.status==='pending'?'':rxBar(p.id)}${admin&&p.status==='pending'?`<button class="btn pri" data-okpost="${esc(p.id)}">موافقة</button><button class="mini" data-delpost="${esc(p.id)}">رفض وحذف</button>`:''}</div></div></article>`;
+  <div class="pc">${p.status==='pending'?`<p class="pend">بانتظار موافقة الإدارة، ما حدا غيرك ${admin?'وغير المشرف ':''}بيشوفه هلّق.</p>`:''}${p.caption?`<p>${esc(p.caption)}</p>`:''}<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${p.status==='pending'?'':rxBar(p.id)}${p.status==='pending'?'':`<button class="cmb" data-cmts="${esc(p.id)}">💬 ${cmOf(p.id).length||''} تعليق</button>`}${admin&&p.status==='pending'?`<button class="btn pri" data-okpost="${esc(p.id)}">موافقة</button><button class="mini" data-delpost="${esc(p.id)}">رفض وحذف</button>`:''}</div></div></article>`;
 }
 function adHTML(ad){
   const c=clubs.find(x=>x.id===ad.clubId);if(!c)return '';
@@ -642,7 +666,7 @@ function adHTML(ad){
   return `<div class="ad"><h3>مطلوب ${esc(ADPOS[ad.pos]||'لاعب')}${ad.gen?` <span class="tag${ad.gen==='f'?' fem':''}">${esc(GENAD[ad.gen])}</span>`:''}</h3><button class="club" data-go="c-${esc(c.id)}">${esc(c.name)}</button>
   <p class="meta">${esc(c.city)} · ${esc(LVL[c.level]||'')}${ad.ageFrom||ad.ageTo?` · العمر ${esc(ad.ageFrom||'?')}–${esc(ad.ageTo||'?')}`:''}</p>
   ${ad.note?`<p style="margin:0;font-size:15px">${esc(ad.note)}</p>`:''}
-  <div class="acts">${c.demo?'<span class="tag demo" style="padding:8px">رقم تجريبي</span>':c.phone?`<a class="btn wa" target="_blank" rel="noopener" href="${esc(wa(c.phone,msg))}">تقدّم عالواتساب</a>`:`<button class="btn wa" data-req="c:${esc(c.id)}">تقدّم</button>`}${me&&c.ownerId===me?`<button class="btn gh" data-closead="${esc(ad.id)}">سكّر الإعلان</button>`:''}${admin&&c.ownerId!==me?`<button class="mini" data-delad="${esc(ad.id)}">حذف</button>`:''}</div></div>`;
+  <div class="acts">${c.demo?'<span class="tag demo" style="padding:8px">رقم تجريبي</span>':c.phone?`<button class="btn wa" data-wac="${esc(c.id)}" data-wad="${esc(ad.id)}">تقدّم عالواتساب</button>`:`<button class="btn wa" data-req="c:${esc(c.id)}">تقدّم</button>`}${me&&c.ownerId===me?`<button class="btn gh" data-closead="${esc(ad.id)}">سكّر الإعلان</button>`:''}${admin&&c.ownerId!==me?`<button class="mini" data-delad="${esc(ad.id)}">حذف</button>`:''}</div></div>`;
 }
 function needLogin(){openM(`<div class="lgn"><h2>سجّل دخول أو أنشئ حساب</h2><p>الحساب ببلاش، وبيخلّيك تتابع اللاعبين والأندية، وتتفاعل وتصوّت، وتراسل، وتنشر لقطاتك.</p>
 ${GOOGLE_ON?'<button class="btn gbtn" data-google><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.2-.1-2.3-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.2-.1-2.3-.4-3.5z"/></svg> الدخول بحساب Google</button><p class="meta">أو بالإيميل:</p>':''}
@@ -718,9 +742,13 @@ const contactPh=(t,x)=>t==='p'?(minor(x)?x.guardianPhone:x.phone):x.phone;
 const myProfiles=()=>me?[...players.filter(p=>p.ownerId===me).map(x=>['p',x]),...clubs.filter(c=>c.ownerId===me).map(x=>['c',x]),...coaches.filter(k=>k.ownerId===me).map(x=>['k',x])]:[];
 function reqForm(tt,tid){
   if(!me){needLogin();return}
-  const mine=myProfiles();if(!mine.length){toast('اعمل حساب أول، لحتى يعرف الشخص مين عم يراسله.');location.hash='me';return}
+  const all=myProfiles();if(!all.length){toast('اعمل بروفايل أول، لحتى يعرف الشخص مين عم يراسله.');location.hash='me';return}
+  const mine=canFrom(tt);if(!mine.length){toast(tt==='k'?'بس الأندية بتقدر تراسل المدربين.':tt==='p'?'بس الأندية والمدربين بيقدروا يراسلوا اللاعبين.':'بس اللاعبين والمدربين بيقدروا يراسلوا الأندية.');return}
   const x=profOf(tt,tid);if(!x)return;
-  const sugg=mine[0][0]==='c'?`مرحبا، نحنا ${mine[0][1].name}. شفنا بروفايلك على كشّاف ونحنا بحاجة لاعب بمركزك. حابين نتواصل معك.`:`مرحبا، أنا ${mine[0][1].name} من كشّاف. حابب نتواصل.`;
+  const[st,sp]=mine[0];
+  const sugg=st==='c'?(tt==='k'?`مرحبا كابتن، نحنا ${sp.name}. شفنا بروفايلك على كشّاف وحابين نحكي معك بخصوص تدريب الفريق.`:`مرحبا، نحنا ${sp.name}. شفنا بروفايلك على كشّاف ونحنا بحاجة لاعب بمركزك. حابين نتواصل معك.`)
+    :st==='k'?`مرحبا، أنا الكابتن ${sp.name}. شفت بروفايلك على كشّاف وعجبني لعبك، وحابب نحكي بخصوص فريقي.`
+    :`مرحبا، أنا ${sp.name} من كشّاف. حابب نتواصل.`;
   openM(`<h2>طلب مراسلة</h2><p class="note">رح يوصل طلبك لـ ${esc(x.name)}${tt==='p'&&minor(x)?' (لوليّ أمره)':''}. إذا وافق، بيبيّنلك زر الواتساب لتراسله.</p>
   <form class="f" id="rqF" data-tt="${esc(tt)}" data-tid="${esc(tid)}" novalidate>
   ${mine.length>1?`<label class="field">عم تراسل باسم<select class="in" name="from">${mine.map(([t,p])=>`<option value="${t}:${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></label>`:`<input type="hidden" name="from" value="${mine[0][0]}:${esc(mine[0][1].id)}">`}
@@ -728,7 +756,26 @@ function reqForm(tt,tid){
   <label class="chk"><input type="checkbox" name="share" checked> شارك رقمي معه، لحتى يقدر يتواصل معي هو كمان</label>
   <p class="note">إذا ما عندك رقم بحسابك، اكتبه بالرسالة إذا بدك. وممنوع طلب مصاري أو أي معلومات خاصة.</p>
   <p class="err" id="fErr"></p><button class="btn pri">أرسل الطلب</button></form>`)}
+// مين بيقدر يتواصل مع مين: النادي ← لاعب/مدرب، المدرب ← لاعب، اللاعب/المدرب ← النادي
+const ALLOW={p:['c','k'],k:['c'],c:['p','k']};
+const canFrom=tt=>myProfiles().filter(([t])=>(ALLOW[tt]||[]).includes(t));
+function waTemplate(ft,fp,club,ad){const link=`https://kashafsy.com/#${ft}-${fp.id}`,a=age(fp);
+  const adTxt=ad?`شفت إعلانكم على كشّاف إنكم بحاجة ${ADPOS[ad.pos]||'لاعب'}، `:'شفت صفحة ناديكم على منصة كشّاف سوريا، ';
+  if(ft==='k')return `السلام عليكم،\nمعكم الكابتن ${fp.name}، ${COACH[fp.role]||'مدرب'}${+fp.years?` بخبرة ${fp.years} سنين`:''} من ${fp.city}.\n${adTxt}وحابب أعرض خبرتي على ${club.name}.\nبروفايلي على كشّاف: ${link}\nبكون ممنون إذا منحكي. شكراً لوقتكم.`;
+  return `السلام عليكم،\nمعكم ${fp.name}، ${POS[fp.pos]||'لاعب'}${a!==null?` (${a} سنة)`:''} من ${fp.city}${fp.club?`، حالياً مع ${fp.club}`:fp.prevClub?`، لعبت مع ${fp.prevClub}`:''}.\n${adTxt}وحابب أعرض حالي على ${club.name}.\nبروفايلي مع أهدافي ولقطاتي: ${link}\nبكون ممنون إذا بتتواصلوا معي. شكراً لوقتكم.`}
+function waClubForm(cid,adId){
+  if(!me){needLogin();return}
+  const c=clubs.find(x=>x.id===cid);if(!c)return;const ad=adId?ads.find(a=>a.id===adId):null;
+  const mine=canFrom('c');if(!mine.length){toast('لازم يكون عندك بروفايل لاعب أو مدرب لتتواصل مع الأندية.');location.hash='me';return}
+  const[ft,fp]=mine[0];
+  openM(`<h2>تواصل مع ${esc(c.name)}</h2><p class="note">جهّزنالك رسالة رسمية. عدّل عليها إذا بدك، وبعدين ابعتها عالواتساب.</p>
+  <form class="f" id="waF" data-cid="${esc(cid)}" data-ad="${esc(adId||'')}" novalidate>
+  ${mine.length>1?`<label class="field">باسم<select class="in" name="from">${mine.map(([t,p])=>`<option value="${t}:${esc(p.id)}">${esc(p.name)} (${t==='k'?'مدرب':'لاعب'})</option>`).join('')}</select></label>`:`<input type="hidden" name="from" value="${ft}:${esc(fp.id)}">`}
+  <label class="field">الرسالة<textarea class="in" name="msg" rows="8" maxlength="700">${esc(waTemplate(ft,fp,c,ad))}</textarea></label>
+  <p class="err" id="fErr"></p><button class="btn wa">افتح الواتساب وابعت</button></form>`)}
 function contactBtn(tt,x){
+  if(me&&!canFrom(tt).length&&myProfiles().length)return '';
+  if(tt==='c'&&x.phone)return `<button class="btn wa sm" data-wac="${esc(x.id)}">تواصل عالواتساب</button>`;
   const ph=contactPh(tt,x),r=myReq(x.id),lab=tt==='p'&&minor(x)?'مراسلة وليّ الأمر':'مراسلة';
   if(x.demo)return `<button class="btn wa sm" data-demo>طلب مراسلة</button>`;
   if(r&&r.status==='accepted')return ph?`<a class="btn wa sm" href="${esc(wa(ph,'مرحبا، أنا اللي بعتلك طلب المراسلة على كشّاف.'))}" target="_blank" rel="noopener">${lab} ✓</a>`:'<span class="fcount">وافق على طلبك، وما عنده رقم. رح يتواصل معك هو.</span>';
@@ -783,7 +830,7 @@ function recordView(x,mine){if(!db||!me||mine||viewedSet.has(x.id))return;viewed
 function renderProf(){
   const [type,id]=[cur[0],cur.slice(2)];
   const x=({p:players,c:clubs,k:coaches}[type]).find(o=>o.id===id);
-  if(!x){$('#profB').innerHTML=`<p class="empty">${loaded?'ما لقينا هالحساب.':'عم نحمّل…'}</p>`;return}
+  if(!x){$('#profB').innerHTML=!loaded?'<p class="empty">عم نحمّل…</p>':!me&&type==='p'?'<div class="empty">🔒 هالبروفايل بيبيّن بس للمسجّلين، لأنو ممكن يكون لاعب تحت 18 سنة.<div class="acts" style="justify-content:center;margin-top:12px"><button class="btn pri" data-lgn>سجّل دخول</button></div></div>':'<p class="empty">ما لقينا هالحساب.</p>';return}
   const mine=me&&x.ownerId===me;recordView(x,mine);
   const ps=posts.filter(p=>p.authorId===x.id&&visible(p)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
   const fN=folCount(x.id),isF=myFol().has(x.id);
@@ -812,7 +859,7 @@ function renderProf(){
     ${mn?`<div class="warn">اللاعب تحت 18 سنة: التواصل بيكون مع وليّ أمره${x.guardianName?' ('+esc(x.guardianName)+')':''} بس.</div>`:''}
     <div class="acts">${x.demo?'<span class="tag demo" style="padding:10px">رقم تجريبي</span>':''}</div>${adminBox}</div></div>`;
   }else if(type==='k'){
-    $('#profB').innerHTML=`<div class="phead">${pmenu}<div class="num" style="background:#fff;color:#7a3e0f">${av(x)}</div><div><h1>${esc(x.name)}</h1><p>${esc(COACH[x.role]||'')}${age(x)!==null?' · '+age(x)+' سنة':''} · ${esc(x.city)}${fTag(x)}</p><p>${x.club?esc(x.club):'<span class="tag free">متاح لعروض</span>'} ${x.verified?'<span class="tag">✓ موثّق</span>':''} ${x.demo?'<span class="tag demo" style="color:#fff">تجريبي</span>':''}</p>${hstats(type,x,fN)}${frow}${viewsLine(x,mine)}</div></div>
+    $('#profB').innerHTML=`<div class="phead">${pmenu}<div class="num" style="background:#fff;color:#7a3e0f">${av(x)}</div><div><h1>${esc(x.name)}</h1><p>${esc(COACH[x.role]||'')}${age(x)!==null?' · '+age(x)+' سنة':''} · ${esc(x.city)}${fTag(x)}</p><p>${(()=>{const tm=x.teamId?clubs.find(c=>c.id===x.teamId):null;return tm?`<button class="lnk" style="color:inherit;text-decoration:underline" data-go="c-${esc(tm.id)}">${esc(tm.name)}</button>`:x.club?esc(x.club):'<span class="tag free">متاح لعروض</span>'})()} ${x.verified?'<span class="tag">✓ موثّق</span>':''} ${x.demo?'<span class="tag demo" style="color:#fff">تجريبي</span>':''}</p>${hstats(type,x,fN)}${frow}${viewsLine(x,mine)}</div></div>
     ${mine?ownerRow(type):''}
     ${mine?complBox(type,x):''}
     ${about(x.id,x.bio,`<dl class="info"><dt>الاختصاص</dt><dd>${esc(COACH[x.role]||'')}</dd><dt>العمر</dt><dd>${age(x)!==null?age(x)+' سنة':'—'}</dd><dt>الجنس</dt><dd>${esc(GEN[x.gender]||'—')}</dd><dt>الشهادة</dt><dd>${esc(LIC[x.lic]||'—')}</dd><dt>المدينة</dt><dd>${esc(x.city)}</dd><dt>الفريق الحالي</dt><dd>${esc(x.club||'متاح')}</dd><dt>أندية سابقة</dt><dd>${esc(x.past||'—')}</dd><dt>خطة مفضّلة</dt><dd>${esc(x.formation||'—')}</dd></dl>`)}
@@ -824,7 +871,7 @@ function renderProf(){
     $('#profB').innerHTML=`<div class="phead club">${pmenu}<div class="num">${av(x)}</div><div><h1>${esc(x.name)}</h1><p>${esc(LVL[x.level]||'')} · ${esc(x.city)} ${x.verified?'<span class="tag">✓ موثّق</span>':''} ${x.demo?'<span class="tag demo" style="color:#fff">تجريبي</span>':''}</p>${hstats(type,x,fN)}${frow}${viewsLine(x,mine)}</div></div>
     ${mine?ownerRow(type):''}
     ${mine?complBox(type,x):''}
-    ${about(x.id,x.bio,`<dl class="info"><dt>المستوى</dt><dd>${esc(LVL[x.level]||'')}</dd><dt>المدينة</dt><dd>${esc(x.city)}</dd><dt>الإعلانات المفتوحة</dt><dd>${cads.length}</dd></dl>`)}
+    ${about(x.id,x.bio,`<dl class="info"><dt>المستوى</dt><dd>${esc(LVL[x.level]||'')}</dd><dt>المدينة</dt><dd>${esc(x.city)}</dd><dt>الإعلانات المفتوحة</dt><dd>${cads.length}</dd>${(()=>{const ck=x.coachId?coaches.find(k=>k.id===x.coachId):null;return ck?`<dt>المدرب</dt><dd><button class="lnk" data-go="k-${esc(ck.id)}">${esc(ck.name)}</button></dd>`:''})()}</dl>`)}
     <div class="two-col"><div><h2 class="t" style="margin-top:0">مطلوب</h2><div class="grid">${cads.map(adHTML).join('')||'<div class="empty">ما في إعلانات مفتوحة.</div>'}</div>${(()=>{const cd=deals.filter(d=>d.clubId===x.id).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));return cd.length?`<h2 class="t">صفقات النادي</h2><div class="grid">${cd.map(d=>dealHTML(d)).join('')}</div>`:''})()}
     <h2 class="t">منشورات النادي</h2><div class="feed">${ps.map(postHTML).join('')||'<div class="empty">لسّا ما في منشورات.</div>'}</div></div>
     <div class="panel">
@@ -837,7 +884,7 @@ function renderMe(){
   if(!me){$('#meB').innerHTML='<div class="empty">سجّل دخول لتعمل بروفايلك كلاعب أو مدرب أو نادي.<div class="acts" style="justify-content:center;margin-top:12px"><button class="btn pri" data-lgn>سجّل دخول أو أنشئ حساب</button></div></div><p class="note" style="text-align:center;margin-top:18px"><a href="#terms">شروط الاستخدام</a> · <a href="#privacy">سياسة الخصوصية</a></p>';return}
   const pq=admin?pendingItems():null;
   const queue=admin?`<div class="panel" style="margin-bottom:18px"><h2 class="t" style="margin-top:0">بانتظار المراجعة (${pq.av.length+pq.posts.length+pq.rp.length})</h2>
-  ${pq.rp.map(r=>{const go=r.tt==='post'?(()=>{const p=posts.find(x=>x.id===r.tid);return p?(PFX[p.authorType]||'p')+'-'+p.authorId:''})():r.tt+'-'+r.tid;return `<div class="rv"><div><b>بلاغ: ${esc(r.reason)}</b><p class="meta">${r.tt==='post'?'على منشور':'على حساب'} · ${ago(r.at)}${r.det?' · '+esc(r.det):''}</p></div>${go?`<button class="btn gh" data-go="${esc(go)}">شوف</button>`:'<span class="meta">انحذف</span>'}<button class="mini" data-delcontent="${esc(r.id)}">احذف المحتوى</button><button class="mini" style="color:var(--mute)" data-dismiss="${esc(r.id)}">تجاهل</button></div>`}).join('')}
+  ${pq.rp.map(r=>{const go=r.tt==='post'||r.tt==='comment'?(()=>{const cm=r.tt==='comment'?comments.find(x=>x.id===r.tid):null,p=posts.find(x=>x.id===(cm?cm.postId:r.tid));return p?(PFX[p.authorType]||'p')+'-'+p.authorId:''})():r.tt+'-'+r.tid;return `<div class="rv"><div><b>بلاغ: ${esc(r.reason)}</b><p class="meta">${r.tt==='post'?'على منشور':r.tt==='comment'?'على تعليق: «'+esc(((comments.find(x=>x.id===r.tid)||{}).text||'').slice(0,80))+'»':'على حساب'} · ${ago(r.at)}${r.det?' · '+esc(r.det):''}</p></div>${go?`<button class="btn gh" data-go="${esc(go)}">شوف</button>`:'<span class="meta">انحذف</span>'}<button class="mini" data-delcontent="${esc(r.id)}">احذف المحتوى</button><button class="mini" style="color:var(--mute)" data-dismiss="${esc(r.id)}">تجاهل</button></div>`}).join('')}
   ${pq.av.length+pq.posts.length+pq.rp.length?'':'<p class="meta">ما في شي بانتظار المراجعة.</p>'}
   ${pq.av.map(([t,x])=>`<div class="rv"><span class="num">${avImg(x)}</span><div><b>${esc(x.name)}</b><p class="meta">صورة ${t==='c'?'شعار نادي':'بروفايل'}</p></div><button class="btn pri" data-okav="${t}:${esc(x.id)}">قبول</button><button class="mini" data-rejav="${t}:${esc(x.id)}">رفض</button></div>`).join('')}
   <div class="feed">${pq.posts.map(postHTML).join('')}</div></div>`:'';
@@ -895,6 +942,9 @@ function coachForm(k){k=k||{};openM(`<h2>${k.id?'عدّل البروفايل':'�
   <div class="three"><label class="field">المدينة<select class="in" name="city">${CITIES.map(c=>`<option${k.city===c?' selected':''}>${c}</option>`).join('')}</select></label>
   <label class="field">الفريق الحالي<input class="in" name="club" maxlength="40" placeholder="فاضي إذا متاح" value="${esc(k.club||'')}"></label>
   <label class="field">عدد الإنجازات<input class="in" name="titles" type="number" min="0" max="50" inputmode="numeric" value="${esc(k.titles||'')}"></label></div>
+  ${k.teamId&&clubs.some(c=>c.id===k.teamId)?'':`<div class="panel" style="padding:12px;margin:4px 0"><label class="chk"><input type="checkbox" name="ownteam"> أنا مسؤول عن الفريق اللي كاتبه بـ «الفريق الحالي»: اعمللي صفحة للفريق كمان</label>
+  <label class="field" style="margin-top:8px">مستوى الفريق<select class="in" name="tlevel">${Object.entries(LVL).map(([a,b])=>`<option value="${a}"${a==='am'?' selected':''}>${b}</option>`).join('')}</select></label>
+  <p class="note" style="margin:6px 0 0">بتصير عندك صفحتين من نفس الحساب: صفحتك كمدرب، وصفحة الفريق لتنزّل إعلانات «مطلوب» وتتواصل مع اللاعبين.</p></div>`}
   <div class="two"><label class="field">أندية سابقة<input class="in" name="past" maxlength="100" value="${esc(k.past||'')}"></label>
   <label class="field">خطة مفضّلة<input class="in" name="formation" maxlength="20" placeholder="مثلاً 4-3-3" dir="ltr" value="${esc(k.formation||'')}"></label></div>
   <label class="field">عن أسلوبك<textarea class="in" name="bio" rows="3" maxlength="300">${esc(k.bio||'')}</textarea></label>
@@ -1039,6 +1089,10 @@ document.addEventListener('click',async e=>{
       try{const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='kashaf-card.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('انحفظت البطاقة ✓')}catch(e){toast('اضغط مطوّل عالصورة واحفظها')}},'image/png')}
   else if(d.cact){const pid=cur?cur.slice(2):'',t2=cur?cur[0]:'';if(d.cact==='post')postForm(t2,pid);else if(d.cact==='ad')adForm(pid);else ({p:()=>playerForm(players.find(p=>p.id===pid)),k:()=>coachForm(coaches.find(k=>k.id===pid)),c:()=>clubForm(clubs.find(c=>c.id===pid))})[t2]?.()}
   else if('lgn'in d){needLogin()}
+  else if('gotwinfo'in d){openM(`<h2>🏆 هدف الأسبوع <span class="tag soon">قريباً</span></h2><p>كل أسبوع، كل لاعب بيختار <b>فيديو واحد</b> من فيديوهاته (هدف، مراوغة، تصدّي…) وبيشارك فيه بالمسابقة.</p><p>الناس بتتفرّج على الفيديوهات المشاركة وبتصوّت لأحلى واحد، وكل شخص إله صوت واحد بالأسبوع.</p><p>بآخر الأسبوع بيتعلن <b>بطل هدف الأسبوع</b>، وبينحط على بروفايله شارة 🏆 بتضل معه، وبيشوفه كل الأندية والمدربين.</p><p class="note">الميزة لسّا قيد التحضير، ورح تنفتح قريباً إن شاء الله.</p>`)}
+  else if(d.cmts){cmModal(d.cmts)}
+  else if(d.delcm){if(!t.dataset.sure){t.dataset.sure='1';t.textContent='متأكد؟';return}try{await db.collection('comments').doc(d.delcm).delete();toast('انحذف التعليق')}catch(x){toast('ما انحذف.')}}
+  else if(d.wac){waClubForm(d.wac,d.wad||'')}
   else if('google'in d){KB.google()}
   else if('logout'in d){if(!t.dataset.sure){t.dataset.sure='1';t.textContent='متأكد؟ اضغط كمان مرة';return}KB.logout()}
   else if(d.more){const el=t.closest('.about');const open=!el.classList.contains('open');el.classList.toggle('open',open);open?aboutOpen.add(d.more):aboutOpen.delete(d.more);t.textContent=open?'عرض أقل':'عرض المزيد';t.setAttribute('aria-expanded',open)}
@@ -1049,7 +1103,7 @@ document.addEventListener('click',async e=>{
     try{has?await db.collection('follows').doc(id).delete():await db.collection('follows').doc(id).set({uid:me,targetId:tid,targetType:tt,at:Date.now()});if(!has)toast('رح تشوف منشوراته بـ «متابَعاتي» وبالإشعارات')}catch(x){toast('ما انحفظ.')}}
   else if(admin&&d.dismiss){try{await db.collection('reports').doc(d.dismiss).delete()}catch(x){toast('ما انحذف.')}}
   else if(admin&&d.delcontent){const r=reports.find(x=>x.id===d.delcontent);if(!r)return;if(!t.dataset.sure){t.dataset.sure='1';t.textContent='متأكد؟ اضغط كمان مرة';return}
-    try{await db.collection(r.tt==='post'?'posts':COL[r.tt]).doc(r.tid).delete();await db.collection('reports').doc(r.id).delete();toast('انحذف المحتوى')}catch(x){toast('ما انحذف.')}}
+    try{await db.collection(r.tt==='post'?'posts':r.tt==='comment'?'comments':COL[r.tt]).doc(r.tid).delete();await db.collection('reports').doc(r.id).delete();toast('انحذف المحتوى')}catch(x){toast('ما انحذف.')}}
   else if(d.delme){const pid=cur?cur.slice(2):'',x=({p:players,c:clubs,k:coaches}[d.delme]||[]).find(o=>o.id===pid);if(!x||x.ownerId!==me)return;
     if(!t.dataset.sure){t.dataset.sure='1';t.textContent='متأكد؟ كل شي رح ينمحى. اضغط كمان مرة';return}
     try{for(const p of posts.filter(p=>p.authorId===pid&&p.ownerId===me)){await db.collection('posts').doc(p.id).delete()}
@@ -1087,14 +1141,20 @@ document.addEventListener('submit',async e=>{
     try{await db.collection('polls').doc(wk).set({week:wk,candidates:c,open:true,sponsor:(F.sp.value||'').trim().slice(0,40),winner:'',createdAt:Date.now()});toast('بلّش التصويت ✓');closeM()}catch(x){toast('ما انحفظ.')}
     return;
   }
-  const b=F.querySelector('button.pri'),err=$('#fErr'),v=k=>(F[k]?.value||'').trim(),n=(k,lo,hi)=>Math.max(lo,Math.min(hi,+v(k)||0));
+  const b=F.querySelector('button.pri')||F.querySelector('button'),err=$('#fErr'),v=k=>(F[k]?.value||'').trim(),n=(k,lo,hi)=>Math.max(lo,Math.min(hi,+v(k)||0));
   if(!err)return;
   if(!db||!me){err.textContent='لازم تكون مسجّل دخول.';return}
   const ph=s=>s.replace(/\D/g,''),full=k=>{const l=ph(v(k)).replace(/^0+/,'');return l?(F[k+'CC']?.value||'963')+l:''},okPh=k=>{const l=ph(v(k)).replace(/^0+/,'');return l.length>=6&&l.length<=12};
   const upAv=async old=>{const file=F.avatar&&F.avatar.files[0];if(!file)return{avatarId:old.avatarId||'',avatarStatus:old.avatarStatus||''};
     if(!/^image\//.test(file.type)){throw new Error('img')}if(file.size>5*1024*1024){throw new Error('big')}
     if(!assets)throw new Error('noassets');err.textContent='عم نرفع الصورة…';const a=await assets.upload(file);return{avatarId:a.id,avatarStatus:'pending'}};
+  if(F.id==='waF'){const c=clubs.find(x=>x.id===F.dataset.cid);if(!c||!c.phone)return;const m=v('msg');if(!m){err.textContent='اكتب رسالة.';return}
+    window.open(wa(c.phone,m),'_blank','noopener');closeM();return}
+  if(F.id!=='rpF'&&[...F.querySelectorAll('input[type=text],input:not([type]),textarea')].some(el=>!/phone|Phone/.test(el.name)&&hasBad(el.value))){err.textContent=BADMSG;return}
   try{
+  if(F.id==='cmF'){const[at,...ar]=v('as').split(':'),aid=ar.join(':');if(!v('text')){err.textContent='اكتب تعليق.';return}
+    b.disabled=true;await db.collection('comments').doc(newId('m')).set({postId:F.dataset.pid,text:v('text').slice(0,300),asType:at,asId:aid,ownerId:me,status:'ok',at:Date.now()});
+    F.text.value='';b.disabled=false;err.textContent='';toast('انضاف تعليقك ✓');return}
   if(F.id==='pF'){
     const by=+v('birthYear');if(!v('name')){err.textContent='الاسم مطلوب.';return}
     if(!by||by<1960||by>YEAR-8){err.textContent='سنة الميلاد مش صحيحة.';return}
@@ -1119,8 +1179,12 @@ document.addEventListener('submit',async e=>{
     if(!v('name')){err.textContent='الاسم مطلوب.';return}if(v('phone')&&!okPh('phone')){err.textContent='رقم الواتساب مش صحيح.';return}
     const kby=+v('birthYear');if(!kby||kby<1940||kby>YEAR-16){err.textContent='سنة الميلاد مش صحيحة.';return}if(!v('gender')){err.textContent='اختار الجنس.';return}
     const id=F.dataset.id||newId('k'),old=coaches.find(k=>k.id===id)||{};
-    b.disabled=true;const avd=await upAv(old);await db.collection('coaches').doc(id).set({...avd,name:v('name').slice(0,50),gender:v('gender'),birthYear:kby,role:v('role'),lic:v('lic'),years:n('years',0,50),city:v('city'),club:v('club').slice(0,40),titles:n('titles',0,50),past:v('past').slice(0,100),formation:v('formation').slice(0,20),bio:v('bio').slice(0,300),phone:full('phone'),ownerId:old.ownerId||me,verified:!!old.verified,demo:false,createdAt:old.createdAt||Date.now()});
-    closeM();toast('انحفظ البروفايل ✓');location.hash='k-'+id;
+    const hasTeam=old.teamId&&clubs.some(c=>c.id===old.teamId),mkTeam=!hasTeam&&F.ownteam&&F.ownteam.checked;
+    if(mkTeam&&!v('club')){err.textContent='اكتب اسم الفريق بخانة «الفريق الحالي».';return}
+    const teamId=hasTeam?old.teamId:mkTeam?newId('c'):'';
+    b.disabled=true;const avd=await upAv(old);await db.collection('coaches').doc(id).set({...avd,teamId,name:v('name').slice(0,50),gender:v('gender'),birthYear:kby,role:v('role'),lic:v('lic'),years:n('years',0,50),city:v('city'),club:v('club').slice(0,40),titles:n('titles',0,50),past:v('past').slice(0,100),formation:v('formation').slice(0,20),bio:v('bio').slice(0,300),phone:full('phone'),ownerId:old.ownerId||me,verified:!!old.verified,demo:false,createdAt:old.createdAt||Date.now()});
+    if(mkTeam)await db.collection('clubs').doc(teamId).set({avatarId:'',avatarStatus:'',name:v('club').slice(0,50),level:v('tlevel')||'am',city:v('city'),bio:'',phone:'',coachId:id,ownerId:me,verified:false,demo:false,createdAt:Date.now()});
+    closeM();toast(mkTeam?'انحفظ ✓ وانعملت صفحة الفريق كمان':'انحفظ البروفايل ✓');location.hash='k-'+id;
   }
   if(F.id==='rqF'){
     const[ft,...fr]=v('from').split(':'),fid=fr.join(':'),fp=profOf(ft,fid),x=profOf(F.dataset.tt,F.dataset.tid);
@@ -1146,7 +1210,11 @@ document.addEventListener('submit',async e=>{
     await db.collection('posts').doc(newId('s')).set({authorType:ATYPE[F.dataset.type]||'player',authorId:F.dataset.aid,ownerId:me,kind:a?(file.type.startsWith('video')?'video':'image'):'text',assetId:a?a.id:'',caption:v('cap').slice(0,300),status:a?'pending':'ok',createdAt:Date.now()});
     closeM();toast(a?'انبعت ✓ وبيظهر للناس بعد موافقة الإدارة':'انتشر ✓');
   }
-  }catch(x){err.textContent=x&&x.message==='img'?'لازم الملف يكون صورة (JPG أو PNG).':x&&x.message==='big'?'الصورة أكبر من 5 ميغا.':x&&x.message==='noassets'?'رفع الصور مش متاح إلك هون.':'ما قدرنا نحفظ. ممكن ما عندك صلاحية.';if(b)b.disabled=false}
+  }catch(x){const xm=String(x&&x.message||'');if(b)b.disabled=false;
+    if(/bad words/.test(xm)){err.textContent=BADMSG;return}
+    if(/limit reached/.test(xm)){err.textContent='وصلت للحد المسموح لليوم. جرّب بكرا.';return}
+    if(/not allowed/.test(xm)){err.textContent='هالنوع من التواصل مش مسموح.';return}
+    err.textContent=x&&x.message==='img'?'لازم الملف يكون صورة (JPG أو PNG).':x&&x.message==='big'?'الصورة أكبر من 5 ميغا.':x&&x.message==='noassets'?'رفع الصور مش متاح إلك هون.':'ما قدرنا نحفظ. ممكن ما عندك صلاحية.';if(b)b.disabled=false}
 });
 
 window.addEventListener('hashchange',route);
@@ -1156,6 +1224,7 @@ route();
   db=KB.db;assets=KB.assets;me=KB.uid();if(KB.authErr)toast(KB.authErr);
   if(me){admin=await KB.isAdmin();route()}
   let got=0;const sub=(col,set)=>db.collection(col).onSnapshot(s=>{set(s.docs.map(d=>({...d.data(),id:d.id})));if(++got>=1&&col==='players'){clearTimeout(timer);loaded=true}render()},()=>{clearTimeout(timer);loaded=true;render()});
+  sub('comments',v=>{comments=v;refreshCm()});
   ['clubs','coaches','ads','posts','reacts','polls','votes','deals','follows','reports','views','creqs'].forEach(c=>sub(c,v=>{({clubs:()=>clubs=v,coaches:()=>coaches=v,ads:()=>ads=v,posts:()=>posts=v,reacts:()=>reacts=v,polls:()=>polls=v,votes:()=>votes=v,deals:()=>deals=v,follows:()=>follows=v,reports:()=>reports=v,views:()=>views=v,creqs:()=>creqs=v})[c]()}));sub('players',v=>players=v);
 })();
 }
