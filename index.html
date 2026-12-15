@@ -7,7 +7,12 @@
 <meta name="description" content="كشّاف سوريا: اعرض موهبتك كلاعب أو مدرب، وابحث عن لاعبين لناديك.">
 <meta name="theme-color" content="#0f7a3e">
 <link rel="icon" type="image/png" href="/favicon.png">
-<link rel="apple-touch-icon" href="/logo.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="كشّاف">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Lalezar&display=swap" rel="stylesheet">
 <style>
@@ -542,6 +547,126 @@ const KB=(()=>{
 
 </script>
 <script>
+/* ===== كشّاف: تجهيز الصور والفيديو قبل الرفع (ضغط + فحص) ===== */
+const KM=(()=>{
+  const loadScript=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.async=true;s.onload=ok;s.onerror=()=>no(new Error('load'));document.head.appendChild(s)});
+  const timeout=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),ms))]);
+
+  /* ---- فحص الذكاء الاصطناعي (NSFWJS)، بيشتغل على جهاز المستخدم ---- */
+  let modelP=null;
+  function model(){
+    if(!modelP)modelP=timeout((async()=>{
+      if(!window.tf)await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js');
+      if(!window.nsfwjs)await loadScript('https://cdn.jsdelivr.net/npm/nsfwjs@4.4.0/dist/browser/nsfwjs.min.js');
+      try{tf.enableProdMode()}catch(e){}
+      return await nsfwjs.load();
+    })(),30000).catch(e=>{modelP=null;return null});
+    return modelP;
+  }
+  // بيرجّع: 'block' (أكيد مخلّ) أو 'review' (مشكوك) أو 'ok' أو 'skip' (الفحص ما اشتغل)
+  async function judge(canvases){
+    const m=await model();if(!m)return 'skip';
+    let worst='ok';
+    for(const c of canvases){
+      let p;try{p=await m.classify(c)}catch(e){return 'skip'}
+      const g=n=>(p.find(x=>x.className===n)||{}).probability||0;
+      const bad=g('Porn')+g('Hentai'),sexy=g('Sexy');
+      if(bad>0.85)return 'block';
+      if(bad>0.45||sexy>0.7)worst='review';
+    }
+    return worst;
+  }
+
+  /* ---- الصور: تصغير + ضغط JPEG ---- */
+  function loadImg(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>ok({im,u});im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('img'))};im.src=u})}
+  function drawTo(src,w,h,max){const sc=Math.min(1,max/Math.max(w,h)),cw=Math.max(2,Math.round(w*sc/2)*2),ch=Math.max(2,Math.round(h*sc/2)*2);
+    const c=document.createElement('canvas');c.width=cw;c.height=ch;c.getContext('2d').drawImage(src,0,0,cw,ch);return c}
+  async function image(file,max,onP){
+    onP&&onP('جارٍ تجهيز الصورة…');
+    const{im,u}=await loadImg(file);
+    try{
+      const c=drawTo(im,im.naturalWidth,im.naturalHeight,max);
+      onP&&onP('جارٍ فحص الصورة…');
+      const verdict=await judge([drawTo(c,c.width,c.height,299)]);
+      if(verdict==='block')throw new Error('nsfw');
+      const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.82));
+      const out=blob&&blob.size<file.size?new File([blob],'photo.jpg',{type:'image/jpeg'}):file;
+      return{file:out,review:verdict==='review'};
+    }finally{URL.revokeObjectURL(u)}
+  }
+
+  /* ---- الفيديو: فحص لقطات + ضغط لـ 720p ---- */
+  function loadVid(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),v=document.createElement('video');
+    v.preload='auto';v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.crossOrigin='anonymous';
+    v.onloadedmetadata=()=>ok({v,u});v.onerror=()=>{URL.revokeObjectURL(u);no(new Error('vid'))};v.src=u})}
+  const seek=(v,t)=>new Promise(r=>{const done=()=>{v.removeEventListener('seeked',done);r()};v.addEventListener('seeked',done);v.currentTime=t;setTimeout(done,3000)});
+  function pickType(){const c=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/mp4;codecs=avc1.64001F,mp4a.40.2','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+    if(!window.MediaRecorder)return '';for(const t of c){try{if(MediaRecorder.isTypeSupported(t))return t}catch(e){}}return ''}
+
+  async function compress(v,onP){
+    const type=pickType();if(!type||!HTMLCanvasElement.prototype.captureStream)throw new Error('nocompress');
+    const W=v.videoWidth,H=v.videoHeight,sc=Math.min(1,1280/Math.max(W,H)),cw=Math.round(W*sc/2)*2,ch=Math.round(H*sc/2)*2;
+    const c=document.createElement('canvas');c.width=cw;c.height=ch;const g=c.getContext('2d');
+    const stream=c.captureStream(30);
+    // الصوت
+    let ac=null;
+    try{const AC=window.AudioContext||window.webkitAudioContext;ac=new AC();const src=ac.createMediaElementSource(v),dst=ac.createMediaStreamDestination();src.connect(dst);
+      dst.stream.getAudioTracks().forEach(t=>stream.addTrack(t));v.muted=false;v.volume=1;if(ac.state==='suspended')await ac.resume()}catch(e){v.muted=true}
+    const rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:1500000,audioBitsPerSecond:96000});
+    const chunks=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+    const stopped=new Promise(r=>rec.onstop=r);
+    await seek(v,0);
+    let raf=0;const draw=()=>{g.drawImage(v,0,0,cw,ch);onP&&onP('جارٍ ضغط الفيديو… '+Math.min(99,Math.round(100*v.currentTime/(v.duration||1)))+'%');
+      raf=v.requestVideoFrameCallback?v.requestVideoFrameCallback(draw):requestAnimationFrame(draw)};
+    rec.start(1000);
+    try{await v.play()}catch(e){
+      // المتصفح منع تشغيل الصوت: منجرّب بدون صوت
+      v.muted=true;try{await v.play()}catch(e2){rec.stop();throw new Error('nocompress')}}
+    draw();
+    await new Promise(r=>{v.onended=r;v.onpause=()=>{if(v.ended)r()}});
+    rec.stop();await stopped;
+    try{v.cancelVideoFrameCallback?v.cancelVideoFrameCallback(raf):cancelAnimationFrame(raf)}catch(e){}
+    try{ac&&ac.close()}catch(e){}
+    stream.getTracks().forEach(t=>t.stop());
+    const mt=type.split(';')[0],blob=new Blob(chunks,{type:mt});
+    if(!blob.size)throw new Error('nocompress');
+    return new File([blob],mt==='video/mp4'?'video.mp4':'video.webm',{type:mt});
+  }
+
+  async function video(file,onP){
+    onP&&onP('جارٍ تجهيز الفيديو…');
+    const{v,u}=await loadVid(file);
+    try{
+      const d=v.duration||0;
+      if(d>180)throw new Error('long');
+      // فحص 4 لقطات من الفيديو
+      onP&&onP('جارٍ فحص الفيديو…');
+      const frames=[];
+      if(v.videoWidth){for(const f of[0.1,0.35,0.6,0.85]){await seek(v,d*f);frames.push(drawTo(v,v.videoWidth,v.videoHeight,299))}}
+      const verdict=frames.length?await judge(frames):'skip';
+      if(verdict==='block')throw new Error('nsfw');
+      // الضغط: إذا الفيديو أكبر من 8 ميغا أو دقته أعلى من 720p
+      let out=file;
+      const big=file.size>8*1024*1024||Math.min(v.videoWidth,v.videoHeight)>720;
+      if(big){try{const cf=await compress(v,onP);if(cf.size<file.size)out=cf}catch(e){}}
+      if(out.size>48*1024*1024)throw new Error('bigvid');
+      return{file:out,review:verdict==='review'};
+    }finally{URL.revokeObjectURL(u)}
+  }
+
+  return{
+    // kind: 'post' أو 'avatar'
+    async prepare(file,kind,onP){
+      if(/^image\//.test(file.type))return image(file,kind==='avatar'?800:1600,onP);
+      if(/^video\//.test(file.type)&&kind!=='avatar')return video(file,onP);
+      throw new Error('img');
+    },
+    warm(){model()} // تحميل النموذج مسبقاً لما المستخدم يفتح فورم الرفع
+  };
+})();
+
+</script>
+<script>
 {
 const POS={gk:'حارس مرمى',cb:'قلب دفاع',fb:'ظهير',dm:'وسط مدافع',cm:'وسط',w:'جناح',st:'مهاجم'};
 const POSS={gk:'GK',cb:'CB',fb:'FB',dm:'DM',cm:'CM',w:'W',st:'ST'};
@@ -674,6 +799,7 @@ ${GOOGLE_ON?'<button class="btn gbtn" data-google><svg width="20" height="20" vi
 <div id="lgCode" hidden><p class="note" style="margin:0 0 8px">✉️ أرسلنا رمزاً إلى بريدك. اكتبه هنا، أو اضغط الرابط الموجود في الرسالة. (إذا لم تجده، تحقّق من مجلد Spam)</p><label class="field">رمز الدخول<input class="in" name="code" inputmode="numeric" autocomplete="one-time-code" dir="ltr" maxlength="10" placeholder="123456"></label></div>
 <p class="err" id="lgE"></p><button class="btn pri" type="submit" id="lgB">أرسل رمز الدخول</button></form>
 <p class="note">لا توجد كلمة مرور: نرسل لك رمزاً على بريدك كلما سجّلت الدخول. بتسجيلك توافق على <a href="#terms">شروط الاستخدام</a> و<a href="#privacy">سياسة الخصوصية</a>.</p></div>`)}
+document.addEventListener('change',e=>{if(e.target&&e.target.type==='file'&&e.target.files&&e.target.files[0])KM.warm()});
 document.addEventListener('submit',async e=>{if(!e.target||e.target.id!=='lgF')return;e.preventDefault();e.stopImmediatePropagation();
   const F=e.target,em=F.email.value.trim().toLowerCase(),E=$('#lgE'),B=$('#lgB');E.textContent='';
   if(!$('#lgCode').hidden){const code=F.code.value.replace(/\D/g,'');if(code.length<6){E.textContent='اكتب الرمز كاملاً.';return}
@@ -891,6 +1017,7 @@ function renderMe(){
   const mp=players.filter(p=>p.ownerId===me),mc=clubs.filter(c=>c.ownerId===me),mk=coaches.filter(k=>k.ownerId===me);
   $('#meB').innerHTML=queue+`${mp.length||mc.length||mk.length?`<div class="mine">${mp.map(pCard).join('')}${mk.map(kCard).join('')}${mc.map(c=>`<button class="ccard" data-go="c-${esc(c.id)}"><span class="av club">${av(c)}</span><div><h3>${esc(c.name)}</h3><p class="meta">${esc(LVL[c.level]||'')} · ${esc(c.city)}</p></div></button>`).join('')}</div><h2 class="t">أضف حساباً آخر</h2>`:'<p>ماذا تريد أن تفعل؟</p>'}
   <div class="choose"><button data-newp><b>أنا لاعب</b><span class="meta">أنشئ ملفك الشخصي وانشر أهدافك</span></button><button data-newc><b>أنا نادٍ</b><span class="meta">انشر إعلانات وابحث عن لاعبين</span></button><button data-newk style="grid-column:1/-1"><b>أنا مدرب</b><span class="meta">اعرض خبرتك وشهاداتك ودع الأندية تجدك</span></button></div>
+  ${isStandalone()?'':'<button class="btn gh" data-install style="width:100%;margin-top:18px">📲 ثبّت كشّاف على شاشتك الرئيسية</button>'}
   <p class="note" style="text-align:center;margin-top:18px">مسجّل الدخول بـ <span dir="ltr">${esc(KB.email())}</span> · <button class="lnk" data-logout>تسجيل خروج</button></p>
   <p class="note" style="text-align:center"><a href="#terms">شروط الاستخدام</a> · <a href="#privacy">سياسة الخصوصية</a></p>`;
 }
@@ -964,9 +1091,9 @@ function adForm(cid){openM(`<h2>إعلان «مطلوب»</h2><form class="f" id
   <label class="field">تفاصيل<textarea class="in" name="note" rows="3" maxlength="200" placeholder="مثلاً: تجارب أداء يوم الجمعة الساعة 4 في ملعب النادي"></textarea></label>
   <p class="err" id="fErr"></p><button class="btn pri">انشر الإعلان</button></form>`)}
 function postForm(type,aid){openM(`<h2>انشر لقطة</h2><form class="f" id="poF" data-type="${esc(type)}" data-aid="${esc(aid)}" novalidate>
-  <label class="field">صورة أو فيديو (اختياري)<input class="in" type="file" name="file" accept="image/*,video/mp4,video/webm"></label>
+  <label class="field">صورة أو فيديو (اختياري)<input class="in" type="file" name="file" accept="image/*,video/*"></label>
   <label class="field">ماذا حدث؟<textarea class="in" name="cap" rows="3" maxlength="300" placeholder="مثلاً: هدف من ضربة حرة في الدقيقة 89"></textarea></label>
-  <p class="note">الفيديو حتى 32 ميغابايت، والقصير (أقل من دقيقة) أخفّ على الإنترنت. تخضع الصور والفيديوهات للمراجعة، ويُمنع أي محتوى مخلّ بالآداب العامة.</p>
+  <p class="note">الفيديو حتى 3 دقائق، ونضغطه تلقائياً ليكون أخفّ على الإنترنت (الضغط يستغرق تقريباً مدة الفيديو، فلا تغلق الصفحة). تخضع الصور والفيديوهات للفحص، ويُمنع أي محتوى مخلّ بالآداب العامة.</p>
   <p class="err" id="fErr"></p><button class="btn pri">نشر</button></form>`)}
 
 const VIEWS=['home','players','clubs','coaches','prof','me','search','notif','privacy','terms'];
@@ -1089,6 +1216,7 @@ document.addEventListener('click',async e=>{
       try{const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='kashaf-card.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('تم حفظ البطاقة ✓')}catch(e){toast('اضغط مطوّلاً على الصورة واحفظها')}},'image/png')}
   else if(d.cact){const pid=cur?cur.slice(2):'',t2=cur?cur[0]:'';if(d.cact==='post')postForm(t2,pid);else if(d.cact==='ad')adForm(pid);else ({p:()=>playerForm(players.find(p=>p.id===pid)),k:()=>coachForm(coaches.find(k=>k.id===pid)),c:()=>clubForm(clubs.find(c=>c.id===pid))})[t2]?.()}
   else if('lgn'in d){needLogin()}
+  else if('install'in d){if(installEvt){installEvt.prompt();try{await installEvt.userChoice}catch(x){}installEvt=null}else{const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);openM(`<h2>📲 ثبّت كشّاف على شاشتك</h2>${ios?'<p>1. افتح الموقع في <b>Safari</b>.</p><p>2. اضغط زر المشاركة <b>⬆️</b> في أسفل الشاشة.</p><p>3. اختر <b>«إضافة إلى الشاشة الرئيسية»</b> ثم <b>«إضافة»</b>.</p>':'<p>1. افتح قائمة المتصفح <b>⋮</b> في الأعلى.</p><p>2. اختر <b>«تثبيت التطبيق»</b> أو <b>«إضافة إلى الشاشة الرئيسية»</b>.</p>'}<p class="note">سيظهر كشّاف كتطبيق عادي على جوالك، ويفتح بسرعة.</p>`)}}
   else if('gotwinfo'in d){openM(`<h2>🏆 هدف الأسبوع <span class="tag soon">قريباً</span></h2><p>كل أسبوع، يختار كل لاعب <b>فيديو واحد</b> من فيديوهاته (هدف، مراوغة، تصدٍّ…) ويشارك به في المسابقة.</p><p>يشاهد الجمهور الفيديوهات المشاركة ويصوّتون للأجمل، ولكل شخص صوت واحد في الأسبوع.</p><p>في نهاية الأسبوع يُعلَن <b>بطل هدف الأسبوع</b>، وتُضاف إلى ملفه الشخصي شارة 🏆 دائمة تراها كل الأندية والمدربين.</p><p class="note">هذه الميزة قيد التحضير، وستُطلق قريباً إن شاء الله.</p>`)}
   else if(d.cmts){cmModal(d.cmts)}
   else if(d.delcm){if(!t.dataset.sure){t.dataset.sure='1';t.textContent='متأكد؟';return}try{await db.collection('comments').doc(d.delcm).delete();toast('حُذف التعليق')}catch(x){toast('لم يُحذف.')}}
@@ -1146,8 +1274,8 @@ document.addEventListener('submit',async e=>{
   if(!db||!me){err.textContent='يجب تسجيل الدخول أولاً.';return}
   const ph=s=>s.replace(/\D/g,''),full=k=>{const l=ph(v(k)).replace(/^0+/,'');return l?(F[k+'CC']?.value||'963')+l:''},okPh=k=>{const l=ph(v(k)).replace(/^0+/,'');return l.length>=6&&l.length<=12};
   const upAv=async old=>{const file=F.avatar&&F.avatar.files[0];if(!file)return{avatarId:old.avatarId||'',avatarStatus:old.avatarStatus||''};
-    if(!/^image\//.test(file.type)){throw new Error('img')}if(file.size>5*1024*1024){throw new Error('big')}
-    if(!assets)throw new Error('noassets');err.textContent='جارٍ رفع الصورة…';const a=await assets.upload(file);return{avatarId:a.id,avatarStatus:'pending'}};
+    if(!/^image\//.test(file.type)){throw new Error('img')}if(file.size>30*1024*1024){throw new Error('big')}
+    if(!assets)throw new Error('noassets');const pr=await KM.prepare(file,'avatar',t=>{err.textContent=t});err.textContent='جارٍ رفع الصورة…';const a=await assets.upload(pr.file);return{avatarId:a.id,avatarStatus:'pending'}};
   if(F.id==='waF'){const c=clubs.find(x=>x.id===F.dataset.cid);if(!c||!c.phone)return;const m=v('msg');if(!m){err.textContent='اكتب رسالة.';return}
     window.open(wa(c.phone,m),'_blank','noopener');closeM();return}
   if(F.id!=='rpF'&&[...F.querySelectorAll('input[type=text],input:not([type]),textarea')].some(el=>!/phone|Phone/.test(el.name)&&hasBad(el.value))){err.textContent=BADMSG;return}
@@ -1204,19 +1332,30 @@ document.addEventListener('submit',async e=>{
   }
   if(F.id==='poF'){
     const file=F.file.files[0];if(!file&&!v('cap')){err.textContent='اكتب شيئاً أو اختر ملفاً.';return}
-    if(file&&file.size>32*1024*1024){err.textContent='حجم الملف أكبر من 32 ميغابايت.';return}
+    if(file&&file.size>400*1024*1024){err.textContent='الملف كبير جداً. اختر فيديو أقصر.';return}
     if(file&&!assets){err.textContent='رفع الملفات غير متاح هنا.';return}
-    b.disabled=true;let a=null;if(file){err.textContent='جارٍ الرفع…';a=await assets.upload(file)}
-    await db.collection('posts').doc(newId('s')).set({authorType:ATYPE[F.dataset.type]||'player',authorId:F.dataset.aid,ownerId:me,kind:a?(file.type.startsWith('video')?'video':'image'):'text',assetId:a?a.id:'',caption:v('cap').slice(0,300),status:a?'pending':'ok',createdAt:Date.now()});
-    closeM();toast(a?'تم الإرسال ✓ وسيظهر بعد موافقة الإدارة':'تم النشر ✓');
+    b.disabled=true;let a=null,rv=false,kind='text';
+    if(file){const pr=await KM.prepare(file,'post',t=>{err.textContent=t});rv=pr.review;kind=pr.file.type.startsWith('video')?'video':'image';
+      err.textContent='جارٍ الرفع…';a=await assets.upload(pr.file)}
+    const sid=newId('s');
+    await db.collection('posts').doc(sid).set({authorType:ATYPE[F.dataset.type]||'player',authorId:F.dataset.aid,ownerId:me,kind:a?kind:'text',assetId:a?a.id:'',caption:v('cap').slice(0,300),review:rv?'1':'',createdAt:Date.now()});
+    closeM();const mine=posts.find(x=>x.id===sid);toast(!a?'تم النشر ✓':'تم الإرسال ✓ وسيظهر بعد الموافقة إذا لزم');
   }
   }catch(x){const xm=String(x&&x.message||'');if(b)b.disabled=false;
     if(/bad words/.test(xm)){err.textContent=BADMSG;return}
     if(/limit reached/.test(xm)){err.textContent='وصلت إلى الحد المسموح اليوم. حاول غداً.';return}
     if(/not allowed/.test(xm)){err.textContent='هذا النوع من التواصل غير مسموح.';return}
-    err.textContent=x&&x.message==='img'?'يجب أن يكون الملف صورة (JPG أو PNG).':x&&x.message==='big'?'حجم الصورة أكبر من 5 ميغابايت.':x&&x.message==='noassets'?'رفع الصور غير متاح هنا.':'تعذّر الحفظ. قد لا تملك الصلاحية.';if(b)b.disabled=false}
+    if(xm==='nsfw'){err.textContent='هذا المحتوى لا يتوافق مع قواعد كشّاف، ولا يمكن نشره.';return}
+    if(xm==='long'){err.textContent='الفيديو أطول من 3 دقائق. قصّه وحاول مرة أخرى.';return}
+    if(xm==='bigvid'){err.textContent='الفيديو كبير جداً حتى بعد الضغط. اختر فيديو أقصر.';return}
+    if(xm==='vid'){err.textContent='تعذّر قراءة الفيديو. جرّب فيديو آخر.';return}
+    if(/exceeded|too large|Payload/i.test(xm)){err.textContent='الملف كبير جداً. اختر ملفاً أصغر.';return}
+    err.textContent=x&&x.message==='img'?'يجب أن يكون الملف صورة (JPG أو PNG).':x&&x.message==='big'?'حجم الصورة كبير جداً.':x&&x.message==='noassets'?'رفع الصور غير متاح هنا.':'تعذّر الحفظ. قد لا تملك الصلاحية.';if(b)b.disabled=false}
 });
 
+let installEvt=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;try{render()}catch(x){}});
+const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+if('serviceWorker'in navigator&&location.protocol==='https:')window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
 window.addEventListener('hashchange',route);
 route();
 (async()=>{
