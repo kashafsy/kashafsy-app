@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.kashafsy.app",
+        "sha256_cert_fingerprints": ["86:A1:BC:3A:0E:DA:B0:52:0E:88:76:B9:1C:80:58:BA:24:B9:AD:3F:A1:6B:B6:79:D3:55:8D:BF:5A:82:24:E8"]
+      }
+    }]
