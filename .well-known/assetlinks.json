@@ -1,8 +1,11 @@
 [{
-      "relation": ["delegate_permission/common.handle_all_urls"],
-      "target": {
-        "namespace": "android_app",
-        "package_name": "com.kashafsy.app",
-        "sha256_cert_fingerprints": ["86:A1:BC:3A:0E:DA:B0:52:0E:88:76:B9:1C:80:58:BA:24:B9:AD:3F:A1:6B:B6:79:D3:55:8D:BF:5A:82:24:E8"]
-      }
-    }]
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.kashafsy.app",
+    "sha256_cert_fingerprints": [
+      "21:29:69:D4:7E:8E:C9:C2:3F:6D:78:B9:BB:6B:03:0B:7C:8C:AA:31:BC:36:87:29:BE:56:DF:8C:67:64:72:B5",
+      "86:A1:BC:3A:0E:DA:B0:52:0E:88:76:B9:1C:80:58:BA:24:B9:AD:3F:A1:6B:B6:79:D3:55:8D:BF:5A:82:24:E8"
+    ]
+  }
+}]
