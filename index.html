@@ -477,7 +477,7 @@ if(LANG==='en'){
 const SB_URL='https://htkpxrcrpvtaklaegjgp.supabase.co';
 const SB_KEY='sb_publishable_52590jumF112-DpvH1ZnwQ_7QPb9y6L';
 const GOOGLE_ON=true;
-const blobUrl=id=>SB_URL+'/storage/v1/object/public/media/'+String(id||'').split('/').map(encodeURIComponent).join('/');
+const blobUrl=id=>{id=String(id||'');const r2=id.startsWith('r2:');if(r2)id=id.slice(3);const p=id.split('/').map(encodeURIComponent).join('/');return r2?'/m/'+p:SB_URL+'/storage/v1/object/public/media/'+p};
 const KB=(()=>{
   const LS='kashaf_sess';let sess=null;
   try{sess=JSON.parse(localStorage.getItem(LS)||'null')}catch(e){}
@@ -548,12 +548,22 @@ const KB=(()=>{
         if(!out||!out.length)throw new Error('denied');soon(c)}}}}}
 
   /* ---- الصور والفيديو ---- */
+  const R2EXT={jpg:1,jpeg:1,png:1,webp:1,gif:1,heic:1,mp4:1,mov:1,webm:1};
+  async function wreq(path,opt={},retry=true){ // طلبات Worker الموقع (R2)
+    const h={...(opt.headers||{})};if(sess)h.Authorization='Bearer '+sess.access_token;
+    const r=await fetch(path,{...opt,headers:h});
+    if(r.status===401&&sess&&retry&&await refresh())return wreq(path,opt,false);
+    const j=await r.json().catch(()=>null);if(!r.ok){const e=new Error((j&&j.error)||('HTTP '+r.status));e.status=r.status;throw e}return j}
   const assets={async upload(file){if(!sess)throw new Error('login');
-    const ext=((file.name||'').split('.').pop()||'').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,5)||(file.type.split('/')[1]||'bin');
-    const path=sess.uid+'/'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)+'.'+ext;
+    let ext=((file.name||'').split('.').pop()||'').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,5)||(file.type.split('/')[1]||'bin');
+    if(ext==='jpe')ext='jpg';if(ext==='quicktime')ext='mov';
+    if(R2EXT[ext]){try{const j=await wreq('/api/upload?ext='+ext,{method:'POST',headers:{'Content-Type':file.type||'application/octet-stream'},body:file});if(j&&j.id)return{id:j.id}}catch(e){if(e.status===413||e.status===415)throw e}}
+    const path=sess.uid+'/'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)+'.'+ext; // احتياط: Supabase
     await req('/storage/v1/object/media/'+path,{method:'POST',headers:{'Content-Type':file.type||'application/octet-stream','cache-control':'31536000'},body:file});
     return{id:path}},
-    async delete(id){if(!sess||!id)return;await req('/storage/v1/object/media/'+String(id).split('/').map(encodeURIComponent).join('/'),{method:'DELETE'})}};
+    async delete(id){if(!sess||!id)return;id=String(id);
+      if(id.startsWith('r2:')){await wreq('/api/media',{method:'DELETE',headers:J,body:JSON.stringify({keys:[id]})});return}
+      await req('/storage/v1/object/media/'+id.split('/').map(encodeURIComponent).join('/'),{method:'DELETE'})}};
 
   return{db:{collection},assets,authErr,
     uid:()=>sess&&sess.uid||null,email:()=>sess&&sess.email||'',
@@ -569,6 +579,8 @@ const KB=(()=>{
     rpc(fn,args){return req('/rest/v1/rpc/'+fn,{method:'POST',headers:J,body:JSON.stringify(args||{})})},
     async deleteMe(ids,why){
       if(why){try{await req('/rest/v1/deletions',{method:'POST',headers:{...J,Prefer:'return=minimal'},body:JSON.stringify(why)})}catch(e){}}
+      const r2=(ids||[]).map(String).filter(x=>sess&&x.startsWith('r2:'+sess.uid+'/'));
+      if(r2.length){try{await wreq('/api/media',{method:'DELETE',headers:J,body:JSON.stringify({keys:r2})})}catch(e){}}
       const own=(ids||[]).filter(x=>sess&&String(x).startsWith(sess.uid+'/'));
       if(own.length){try{await req('/storage/v1/object/media',{method:'DELETE',headers:J,body:JSON.stringify({prefixes:own})})}catch(e){}}
       await req('/rest/v1/rpc/delete_me',{method:'POST',headers:J,body:'{}'});save(null)},
