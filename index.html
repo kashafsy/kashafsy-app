@@ -831,11 +831,11 @@ function reportForm(tt,tid){if(!me){needLogin();return}openM(`<h2>${T("إبلا�
   <p class="err" id="fErr"></p><button class="btn pri">${T("أرسل البلاغ")}</button></form>`)}
 const cmOf=pid=>comments.filter(c=>c.postId===pid&&(c.status!=='hidden'||admin||(me&&c.ownerId===me))).sort((a,b)=>(a.at||0)-(b.at||0));
 function cmList(pid){const p=posts.find(x=>x.id===pid),l=cmOf(pid);
-  return l.length?l.map(c=>{const a=profOf(c.asType,c.asId),canDel=me&&(c.ownerId===me||(p&&p.ownerId===me)||admin);
-    return `<div class="cm"><span class="av${c.asType==='c'?' club':''}" aria-hidden="true">${a?av(a):''+T("؟")+''}</span><div class="cb"><b>${a?`<button data-go="${c.asType}-${esc(a.id)}">${esc(a.name)}</button>`:''+T("حساب محذوف")+''}</b> <small>${ago(c.at)}${c.status==='hidden'?' '+T("· مخفي بسبب بلاغات")+'':''}</small><p>${esc(c.text)}</p></div><div class="ca">${canDel?`<button class="mini" data-delcm="${esc(c.id)}">${T("حذف")}</button>`:''}${me&&c.ownerId!==me?`<button class="mini" data-report="comment:${esc(c.id)}">${T("إبلاغ")}</button>`:''}</div></div>`}).join(''):'<p class="meta">'+T("لا توجد تعليقات بعد. كن أول من يعلّق!")+'</p>'}
-function cmModal(pid){const mine=myProfiles();
+  return l.length?l.map(c=>{const fan=c.asType==='f',a=fan?(c.fanName?{name:c.fanName}:null):profOf(c.asType,c.asId),canDel=me&&(c.ownerId===me||(p&&p.ownerId===me)||admin);
+    return `<div class="cm"><span class="av${c.asType==='c'?' club':''}" aria-hidden="true">${fan&&a?esc(String(a.name).trim().charAt(0)||'⚽'):a?av(a):''+T("؟")+''}</span><div class="cb"><b>${fan&&a?`${esc(a.name)} <span class="tag" style="font-size:11px">⚽ ${T("مشجّع")}</span>`:a?`<button data-go="${c.asType}-${esc(a.id)}">${esc(a.name)}</button>`:''+T("حساب محذوف")+''}</b> <small>${ago(c.at)}${c.status==='hidden'?' '+T("· مخفي بسبب بلاغات")+'':''}</small><p>${esc(c.text)}</p></div><div class="ca">${canDel?`<button class="mini" data-delcm="${esc(c.id)}">${T("حذف")}</button>`:''}${me&&c.ownerId!==me?`<button class="mini" data-report="comment:${esc(c.id)}">${T("إبلاغ")}</button>`:''}</div></div>`}).join(''):'<p class="meta">'+T("لا توجد تعليقات بعد. كن أول من يعلّق!")+'</p>'}
+function cmModal(pid){const mine=myProfiles();if(me&&!mine.length&&KB.fan())mine.push(['f',{id:me,name:KB.fan()}]);
   openM(`<h2>${T("التعليقات")}</h2><div class="cmlist" id="cmBox" data-pid="${esc(pid)}">${cmList(pid)}</div>
-  ${!me?'<button class="btn pri" data-lgn>'+T("سجّل الدخول لتتمكن من التعليق")+'</button>':!mine.length?'<p class="note">'+T("تحتاج إلى ملف شخصي لتتمكن من التعليق.")+' <a href="#me">'+T("أنشئ ملفك الشخصي")+'</a></p>':`<form class="f" id="cmF" data-pid="${esc(pid)}" novalidate>
+  ${!me?'<button class="btn pri" data-lgn>'+T("سجّل الدخول لتتمكن من التعليق")+'</button>':!mine.length?'<p class="note">'+T("حتى تعلّق، سجّل كمشجّع باسمك فقط، أو أنشئ ملفاً شخصياً.")+'</p><div class="acts"><button class="btn pri" data-fan>⚽ '+T("كن مشجّعاً")+'</button><a class="btn gh" href="#me">'+T("أنشئ ملفك الشخصي")+'</a></div>':`<form class="f" id="cmF" data-pid="${esc(pid)}" novalidate>
   ${mine.length>1?`<label class="field">${T("باسم")}<select class="in" name="as">${mine.map(([t,x])=>`<option value="${t}:${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select></label>`:`<input type="hidden" name="as" value="${mine[0][0]}:${esc(mine[0][1].id)}">`}
   <label class="field">${T("تعليقك")}<textarea class="in" name="text" rows="2" maxlength="300" required></textarea></label>
   <p class="err" id="fErr"></p><button class="btn pri">${T("علّق")}</button></form>`}`)}
@@ -1478,7 +1478,7 @@ document.addEventListener('submit',async e=>{
   if(F.id!=='rpF'&&[...F.querySelectorAll('input[type=text],input:not([type]),textarea')].some(el=>!/phone|Phone/.test(el.name)&&hasBad(el.value))){err.textContent=BADMSG;return}
   try{
   if(F.id==='cmF'){const[at,...ar]=v('as').split(':'),aid=ar.join(':');if(!v('text')){err.textContent=''+T("اكتب تعليق.")+'';return}
-    b.disabled=true;await db.collection('comments').doc(newId('m')).set({postId:F.dataset.pid,text:v('text').slice(0,300),asType:at,asId:aid,ownerId:me,status:'ok',at:Date.now()});
+    b.disabled=true;await db.collection('comments').doc(newId('m')).set({postId:F.dataset.pid,text:v('text').slice(0,300),asType:at,asId:aid,...(at==='f'?{fanName:KB.fan()}:{}),ownerId:me,status:'ok',at:Date.now()});
     F.text.value='';b.disabled=false;err.textContent='';toast(''+T("تمت إضافة تعليقك ✓")+'');return}
   if(F.id==='pF'){
     const by=+v('birthYear');if(!v('name')){err.textContent=''+T("الاسم مطلوب.")+'';return}
