@@ -489,7 +489,7 @@ if(LANG==='en'){
 }
 
 /* ===== كشّاف: الاتصال بـ Supabase (بدون مكتبات) ===== */
-const BUILD='20261224135727';
+const BUILD='20261224140439';
 const SB_URL='https://htkpxrcrpvtaklaegjgp.supabase.co';
 const SB_KEY='sb_publishable_52590jumF112-DpvH1ZnwQ_7QPb9y6L';
 const GOOGLE_ON=true;
@@ -1407,7 +1407,7 @@ document.addEventListener('click',async e=>{
   else if(d.cact){const pid=cur?cur.slice(2):'',t2=cur?cur[0]:'';if(d.cact==='post')postForm(t2,pid);else if(d.cact==='ad')adForm(pid);else ({p:()=>playerForm(players.find(p=>p.id===pid)),k:()=>coachForm(coaches.find(k=>k.id===pid)),c:()=>clubForm(clubs.find(c=>c.id===pid))})[t2]?.()}
   else if('pushon'in d){t.disabled=true;pushOn().finally(()=>{t.disabled=false})}
   else if('pushoff'in d)pushOff();
-  else if('pushx'in d){try{localStorage.setItem('kashaf_pushx','1')}catch(x){}render()}
+  else if('pushx'in d){try{localStorage.setItem('kashaf_pushx',String(Date.now()))}catch(x){}render()}
   else if(d.langset){if(d.langset!==LANG){try{localStorage.setItem('kashaf_lang',d.langset)}catch(x){}location.reload()}}
   else if('lgmode'in d){const P=$('#lgPw'),C=$('#lgCode'),B=$('#lgB');if(!P||!C)return;const toPw=P.hidden;P.hidden=!toPw;C.hidden=true;const F=$('#lgF');F.email.readOnly=false;$('#lgE').textContent='';
     B.textContent=toPw?T("دخول"):T("أرسل رمز الدخول");t.innerHTML=toPw?'✉️ '+T("الدخول برمز على الإيميل"):'🔑 '+T("الدخول بكلمة السر");if(toPw)F.pw.focus()}
@@ -1756,7 +1756,7 @@ let _pushSynced=false;
 // يحفظ الاشتراك عند كل فتح للتطبيق إذا الإذن ممنوح، حتى لو ضاع علم localStorage (مثلاً بعد مسح بيانات المتصفح)
 async function pushSync(){if(_pushSynced||!me||pushState()!=='granted')return;_pushSynced=true;try{const sub=await pushSub(true);if(sub){await KB.savePush(sub.toJSON());try{localStorage.setItem('kashaf_push','1')}catch(e){}}}catch(e){console.warn('push sync',e)}}
 function pushBanner(){if(!me)return '';const st=pushState();if(st==='granted'&&pushOnNow())return '';if(st==='denied'||st==='no')return '';
-  try{if(localStorage.getItem('kashaf_pushx'))return ''}catch(e){}
+  try{const x=+localStorage.getItem('kashaf_pushx')||0;if(x&&Date.now()-x<7*864e5)return ''}catch(e){}
   return `<div class="pushb"><span>🔔 <b>${T("فعّل الإشعارات")}</b><small>${T("لتعرف فوراً لما حدا يراسلك أو يعلّق على منشورك")}</small></span><button class="btn pri sm" data-pushon>${T("تفعيل")}</button><button class="mini" data-pushx aria-label="${T("إخفاء")}">✕</button></div>`}
 if('serviceWorker'in navigator&&location.protocol==='https:')window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
 window.addEventListener('hashchange',route);
