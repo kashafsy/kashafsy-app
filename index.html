@@ -224,6 +224,7 @@ h2.t{font:400 clamp(26px,4vw,34px)/1.1 Lalezar,sans-serif;margin:18px 0 12px}
 .choose button{all:unset;box-sizing:border-box;cursor:pointer;background:var(--card);border:2px solid var(--line);border-radius:18px;padding:20px;text-align:center;display:grid;gap:4px}
 .choose button b{font:400 26px Lalezar,sans-serif;color:var(--g)}
 .mine{display:grid;gap:10px}
+.pushb{display:flex;align-items:center;gap:8px;background:var(--soft,#eef6f0);border:1px solid var(--line,#dfe9e2);border-radius:14px;padding:10px 12px;margin:0 0 12px}.pushb span{flex:1;display:flex;flex-direction:column}.pushb small{color:var(--mute);font-size:12.5px}
 .addmini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.addmini button{min-height:44px;border:1px solid var(--line,#e3e3e3);border-radius:12px;background:var(--card,#fff);color:var(--g);font:700 15px inherit;font-family:inherit;cursor:pointer}
 </style>
 <section id="me" class="view" hidden><div class="wrap" style="max-width:720px">
@@ -591,7 +592,9 @@ const KB=(()=>{
     markPw(){if(sess&&!sess.hasPw){sess.hasPw=true;save(sess);req('/auth/v1/user',{method:'PUT',headers:J,body:JSON.stringify({data:{has_pw:true}})}).catch(()=>{})}},
     reauth(){return req('/auth/v1/reauthenticate',{method:'GET'})},
     async setEmail(email){await req('/auth/v1/user?redirect_to='+encodeURIComponent(location.origin+'/'),{method:'PUT',headers:J,body:JSON.stringify({email})})},
-    async logoutAll(){try{await req('/auth/v1/logout?scope=global',{method:'POST'})}catch(e){}save(null);location.hash='home';location.reload()},
+    savePush(sub){return req('/rest/v1/rpc/save_push',{method:'POST',headers:J,body:JSON.stringify({sub})})},
+    dropPush(ep){return req('/rest/v1/rpc/drop_push',{method:'POST',headers:J,body:JSON.stringify({ep})}).catch(()=>{})},
+    async logoutAll(){try{window.pushOff&&await window.pushOff(true)}catch(e){}try{await req('/auth/v1/logout?scope=global',{method:'POST'})}catch(e){}save(null);location.hash='home';location.reload()},
     google(){location.href=SB_URL+'/auth/v1/authorize?provider=google&redirect_to='+encodeURIComponent(location.origin+'/')},
     poke(c){soon(c)},
     fan(){return sess&&sess.fan||''},
@@ -605,7 +608,7 @@ const KB=(()=>{
       const own=(ids||[]).filter(x=>sess&&String(x).startsWith(sess.uid+'/'));
       if(own.length){try{await req('/storage/v1/object/media',{method:'DELETE',headers:J,body:JSON.stringify({prefixes:own})})}catch(e){}}
       await req('/rest/v1/rpc/delete_me',{method:'POST',headers:J,body:'{}'});save(null)},
-    async logout(){try{await req('/auth/v1/logout',{method:'POST'})}catch(e){}save(null);location.hash='home';location.reload()}};
+    async logout(){try{window.pushOff&&await window.pushOff(true)}catch(e){}try{await req('/auth/v1/logout',{method:'POST'})}catch(e){}save(null);location.hash='home';location.reload()}};
 })();
 
 </script>
@@ -770,7 +773,7 @@ const ago=t=>{const m=Math.round((Date.now()-(t||0))/60000);if(m<60)return m<=1?
 const CC=[['963',''+T("سوريا")+''],['90',''+T("تركيا")+''],['961',''+T("لبنان")+''],['962',''+T("الأردن")+''],['964',''+T("العراق")+''],['20',''+T("مصر")+''],['966',''+T("السعودية")+''],['971',''+T("الإمارات")+''],['974',''+T("قطر")+''],['965',''+T("الكويت")+''],['968',''+T("عُمان")+''],['973',''+T("البحرين")+''],['49',''+T("ألمانيا")+''],['43',''+T("النمسا")+''],['31',''+T("هولندا")+''],['46',''+T("السويد")+''],['45',''+T("الدنمارك")+''],['47',''+T("النرويج")+''],['32',''+T("بلجيكا")+''],['33',''+T("فرنسا")+''],['44',''+T("بريطانيا")+''],['41',''+T("سويسرا")+''],['1',''+T("أمريكا وكندا")+'']];
 function splitPh(full){const d=String(full||'').replace(/\D/g,'');if(!d)return['963',''];if(d.startsWith('0'))return['963',d.slice(1)];const m=CC.map(c=>c[0]).sort((a,b)=>b.length-a.length).find(c=>d.startsWith(c));return m?[m,d.slice(m.length)]:['963',d]}
 function phField(name,label,val,hint){const[cc,loc]=splitPh(val);return `<label class="field">${label}<span class="phrow"><input class="in" name="${name}" inputmode="tel" dir="ltr" placeholder="${T("رقم الموبايل")}" value="${esc(loc)}"><select class="in" name="${name}CC" aria-label="${T("رمز البلد")}">${CC.map(([c,n])=>`<option value="${c}"${c===cc?' selected':''}>${n} +${c}</option>`).join('')}</select></span>${hint?`<small class="hint">${hint}</small>`:''}</label>`}
-function avField(x){const st=x.avatarId?(x.avatarStatus==='ok'?''+T("صورتك الحالية مقبولة ✓")+'':x.avatarStatus==='rejected'?''+T("رُفضت صورتك السابقة، جرّب صورة أخرى.")+'':''+T("صورتك الحالية بانتظار موافقة الإدارة.")+''):'';return `<label class="field">${T("صورة الملف الشخصي (اختياري)")}<input class="in" type="file" name="avatar" accept="image/jpeg,image/png,image/webp"><small class="hint">${st?st+' ':''}${T("تراجع الإدارة الصورة قبل ظهورها للآخرين. يجب أن تكون صورتك الحقيقية، ويُمنع أي صورة غير لائقة.")}</small></label>`}
+function avField(x){const st=x.avatarId?(x.avatarStatus==='ok'?''+T("صورتك الحالية مقبولة ✓")+'':x.avatarStatus==='rejected'?''+T("رُفضت صورتك السابقة، جرّب صورة أخرى.")+'':''+T("صورتك الحالية بانتظار موافقة الإدارة.")+''):'';return `<label class="field">${T("صورة الملف الشخصي (اختياري)")}<input class="in" type="file" name="avatar" accept="image/*"><small class="hint">${st?st+' ':''}${T("تراجع الإدارة الصورة قبل ظهورها للآخرين. يجب أن تكون صورتك الحقيقية، ويُمنع أي صورة غير لائقة.")}</small></label>`}
 const canSeeAv=x=>x.avatarId&&(x.avatarStatus==='ok'||admin||(me&&x.ownerId===me));
 const avImg=x=>`<img src="${blobUrl(x.avatarId)}" alt="" loading="lazy">`;
 function av(x,fb){return canSeeAv(x)?avImg(x):esc(fb||(x.name||''+T("؟")+'').trim().charAt(0))}
@@ -923,7 +926,7 @@ function welcomeSheet(t){openM(`<h2>🎉 ${T("أهلاً بك في كشّاف!")
 function renderHome(){
   if(!loaded){$('#feed').innerHTML='<div class="empty">'+T("جارٍ التحميل…")+'</div>';return}
   document.querySelectorAll('[data-ftab]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.ftab===ftab));
-  $('#joinBox').innerHTML=!myProfiles().length?`<a class="join" href="#me"><span><b>${T("أنشئ ملفك الشخصي مجاناً")}</b><small>${T("لاعب أو مدرب أو نادٍ، ودع الجميع يراك")}</small></span><span class="btn yl sm">${T("ابدأ")}</span></a>`:'';
+  pushSync();$('#joinBox').innerHTML=pushBanner()+(!myProfiles().length?`<a class="join" href="#me"><span><b>${T("أنشئ ملفك الشخصي مجاناً")}</b><small>${T("لاعب أو مدرب أو نادٍ، ودع الجميع يراك")}</small></span><span class="btn yl sm">${T("ابدأ")}</span></a>`:'');
   renderGotw();
   {const ws=weekStart().getTime(),dl=deals.filter(d=>clubs.some(c=>c.id===d.clubId)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
    const top=dl.filter(d=>(d.createdAt||0)>=ws&&score(d.id)>0).sort((a,b)=>score(b.id)-score(a.id))[0];
@@ -1151,6 +1154,12 @@ function setHTML(){
     <p class="meta" style="padding:0 14px 12px;margin:0">${T("اضغط على الملف لتعديل الرقم، وطريقة التواصل، وباقي المعلومات.")}</p></div>`:'';
   const pwv=KB.hasPw()?'••••••••':`<span style="color:var(--red);direction:rtl;font-weight:700">⚠️ ${T("أضف كلمة سر لتسجيل الدخول")}</span>`;
   return `<div class="sgrp"><h3>${T("الحساب")}</h3>${row('data-setmail','✉️','الإيميل',esc(KB.email()))}${row('data-setpw','🔑','كلمة السر',pwv)}${KB.fan()&&!profs.length?row('data-fan','⚽','اسم المشجّع',esc(KB.fan())):''}</div>
+  <div class="sgrp"><h3>🔔 ${T("الإشعارات")}</h3>${(()=>{const st=pushState();
+    if(st==='granted'&&pushOnNow())return row('data-pushoff','🔔','الإشعارات مفعّلة','<span style="direction:rtl">'+T("إيقاف")+'</span>');
+    if(st==='denied')return row('','🔕','الإشعارات محظورة','<span style="direction:rtl">'+T("فعّلها من إعدادات الجهاز")+'</span>');
+    if(st==='no')return row('','🔕','جهازك لا يدعم الإشعارات','');
+    if(st==='ios')return row('data-pushon','📲','أضف كشّاف للشاشة الرئيسية لتصلك الإشعارات','');
+    return row('data-pushon','🔔','فعّل الإشعارات','<span style="color:var(--g);direction:rtl;font-weight:700">'+T("تفعيل")+'</span>')})()}</div>
   ${prof}${look}
   <div class="sgrp"><h3>${T("الخروج والحذف")}</h3>${row('data-logout','🚪','تسجيل خروج','')}${row('data-logoutall','📵','الخروج من كل الأجهزة','')}${row('data-delall','🗑️','حذف حسابي نهائياً','','danger')}</div>${legal}`}
 function pwForm(){openM(`<h2>🔑 ${T("كلمة السر")}</h2><p class="note">${T("حطّ كلمة سر لتقدر تدخل بالإيميل وكلمة السر بدل الرمز. بتضل تقدر تدخل بالرمز أو بـ Google كمان.")}</p>
@@ -1391,6 +1400,9 @@ document.addEventListener('click',async e=>{
       try{if(navigator.canShare&&navigator.canShare({files:[fl]})){await navigator.share({files:[fl]});return}}catch(e){if(e&&e.name==='AbortError')return}
       try{const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='kashaf-card.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast(''+T("تم حفظ البطاقة ✓")+'')}catch(e){toast(''+T("اضغط مطوّلاً على الصورة واحفظها")+'')}},'image/png')}
   else if(d.cact){const pid=cur?cur.slice(2):'',t2=cur?cur[0]:'';if(d.cact==='post')postForm(t2,pid);else if(d.cact==='ad')adForm(pid);else ({p:()=>playerForm(players.find(p=>p.id===pid)),k:()=>coachForm(coaches.find(k=>k.id===pid)),c:()=>clubForm(clubs.find(c=>c.id===pid))})[t2]?.()}
+  else if('pushon'in d){t.disabled=true;pushOn().finally(()=>{t.disabled=false})}
+  else if('pushoff'in d)pushOff();
+  else if('pushx'in d){try{localStorage.setItem('kashaf_pushx','1')}catch(x){}render()}
   else if(d.langset){if(d.langset!==LANG){try{localStorage.setItem('kashaf_lang',d.langset)}catch(x){}location.reload()}}
   else if('lgmode'in d){const P=$('#lgPw'),C=$('#lgCode'),B=$('#lgB');if(!P||!C)return;const toPw=P.hidden;P.hidden=!toPw;C.hidden=true;const F=$('#lgF');F.email.readOnly=false;$('#lgE').textContent='';
     B.textContent=toPw?T("دخول"):T("أرسل رمز الدخول");t.innerHTML=toPw?'✉️ '+T("الدخول برمز على الإيميل"):'🔑 '+T("الدخول بكلمة السر");if(toPw)F.pw.focus()}
@@ -1721,6 +1733,25 @@ function renderLegal(h){const el=document.getElementById(h+'B');if(el)el.innerHT
 
 let installEvt=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;try{render()}catch(x){}});
 const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+// ===== الإشعارات (Web Push) =====
+const VAPID_PUB='BHAjSunFN3NAZ12sqVXzGTRD6uu_8wJgoHT7J7iESwR1QhQjIF10UIwGOcsjdbm8oS3ObJV_FjpfjVglPp3muIk';
+const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function pushState(){if(!('serviceWorker'in navigator)||!('PushManager'in window)||!('Notification'in window))return isIOS()&&!isStandalone()?'ios':'no';return Notification.permission}
+const u8=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const b=atob(s),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a};
+async function pushSub(create){const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
+  if(!sub&&create)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(VAPID_PUB)});return sub}
+async function pushOn(){const st=pushState();if(st==='ios'){toast(T("على الآيفون: أضف كشّاف للشاشة الرئيسية أولاً، وافتحه من هناك."));return false}
+  if(st==='no'){toast(T("جهازك لا يدعم الإشعارات."));return false}
+  if(st!=='granted'){const r=await Notification.requestPermission();if(r!=='granted'){toast(r==='denied'?T("الإشعارات محظورة. فعّلها من إعدادات الجهاز."):T("لم تُفعّل الإشعارات."));render();return false}}
+  try{const sub=await pushSub(true);await KB.savePush(sub.toJSON());try{localStorage.setItem('kashaf_push','1')}catch(e){}toast(T("تم تفعيل الإشعارات 🔔"));render();return true}catch(e){toast(T("تعذّر تفعيل الإشعارات. حاول مرة أخرى."));return false}}
+async function pushOff(silent){try{const sub=await pushSub(false);if(sub){await KB.dropPush(sub.endpoint);await sub.unsubscribe()}}catch(e){}try{localStorage.removeItem('kashaf_push')}catch(e){}if(!silent){toast(T("تم إيقاف الإشعارات"));render()}}
+window.pushOff=pushOff;
+const pushOnNow=()=>{try{return pushState()==='granted'&&localStorage.getItem('kashaf_push')==='1'}catch(e){return false}};
+let _pushSynced=false;
+async function pushSync(){if(_pushSynced||!me||!pushOnNow())return;_pushSynced=true;try{const sub=await pushSub(true);if(sub)await KB.savePush(sub.toJSON())}catch(e){}}
+function pushBanner(){if(!me)return '';const st=pushState();if(st==='granted'&&pushOnNow())return '';if(st==='denied'||st==='no')return '';
+  try{if(localStorage.getItem('kashaf_pushx'))return ''}catch(e){}
+  return `<div class="pushb"><span>🔔 <b>${T("فعّل الإشعارات")}</b><small>${T("لتعرف فوراً لما حدا يراسلك أو يعلّق على منشورك")}</small></span><button class="btn pri sm" data-pushon>${T("تفعيل")}</button><button class="mini" data-pushx aria-label="${T("إخفاء")}">✕</button></div>`}
 if('serviceWorker'in navigator&&location.protocol==='https:')window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
 window.addEventListener('hashchange',route);
 route();
