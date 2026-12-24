@@ -224,6 +224,7 @@ h2.t{font:400 clamp(26px,4vw,34px)/1.1 Lalezar,sans-serif;margin:18px 0 12px}
 .choose button{all:unset;box-sizing:border-box;cursor:pointer;background:var(--card);border:2px solid var(--line);border-radius:18px;padding:20px;text-align:center;display:grid;gap:4px}
 .choose button b{font:400 26px Lalezar,sans-serif;color:var(--g)}
 .mine{display:grid;gap:10px}
+.addmini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.addmini button{min-height:44px;border:1px solid var(--line,#e3e3e3);border-radius:12px;background:var(--card,#fff);color:var(--g);font:700 15px inherit;font-family:inherit;cursor:pointer}
 </style>
 <section id="me" class="view" hidden><div class="wrap" style="max-width:720px">
   <h2 class="t">حسابي</h2>
@@ -1177,8 +1178,7 @@ function renderMe(){
   <div class="feed">${pq.posts.map(postHTML).join('')}</div></div>`:'';
   const mp=players.filter(p=>p.ownerId===me),mc=clubs.filter(c=>c.ownerId===me),mk=coaches.filter(k=>k.ownerId===me);
   const fanH=mp.length||mc.length||mk.length?'':KB.fan()?`<div class="fanb">⚽ <b>${esc(KB.fan())}</b> <span class="meta">· ${T("مشجّع")}</span><button class="lnk" data-fan>${T("تعديل")}</button></div>`:`<button class="fanb" data-fan>⚽ <b>${T("كن مشجّعاً")}</b> <span class="meta">${T("سجّل باسمك فقط")}</span></button>`;
-  $('#meB').innerHTML=fanH+queue+`${mp.length||mc.length||mk.length?`<div class="mine">${mp.map(x=>pCard(x)+miniCpl('p',x)).join('')}${mk.map(x=>kCard(x)+miniCpl('k',x)).join('')}${mc.map(c=>`<button class="ccard" data-go="c-${esc(c.id)}"><span class="av club">${av(c)}</span><div><h3>${esc(c.name)}</h3><p class="meta">${esc(LVL[c.level]||'')} · ${esc(TC(c.city))}</p></div></button>`+miniCpl('c',c)).join('')}</div><h2 class="t">${T("أضف حساباً آخر")}</h2>`:'<p>'+T("ماذا تريد أن تفعل؟")+'</p>'}
-  <div class="choose"><button data-newp><b>${T("أنا لاعب")}</b><span class="meta">${T("أنشئ ملفك الشخصي وانشر أهدافك")}</span></button><button data-newc><b>${T("أنا نادٍ")}</b><span class="meta">${T("انشر إعلانات وابحث عن لاعبين")}</span></button><button data-newk style="grid-column:1/-1"><b>${T("أنا مدرب")}</b><span class="meta">${T("اعرض خبرتك وشهاداتك ودع الأندية تجدك")}</span></button></div>
+  $('#meB').innerHTML=fanH+queue+`${mp.length||mc.length||mk.length?`<div class="mine">${mp.map(x=>pCard(x)+miniCpl('p',x)).join('')}${mk.map(x=>kCard(x)+miniCpl('k',x)).join('')}${mc.map(c=>`<button class="ccard" data-go="c-${esc(c.id)}"><span class="av club">${av(c)}</span><div><h3>${esc(c.name)}</h3><p class="meta">${esc(LVL[c.level]||'')} · ${esc(TC(c.city))}</p></div></button>`+miniCpl('c',c)).join('')}</div><h3 style="margin:18px 0 8px;font-size:16px">${T("أضف حساباً آخر")}</h3><div class="addmini"><button data-newp>⚽ ${T("لاعب")}</button><button data-newc>🏟️ ${T("نادٍ")}</button><button data-newk>📋 ${T("مدرب")}</button></div>`:'<p>'+T("ماذا تريد أن تفعل؟")+'</p><div class="choose"><button data-newp><b>'+T("أنا لاعب")+'</b><span class="meta">'+T("أنشئ ملفك الشخصي وانشر أهدافك")+'</span></button><button data-newc><b>'+T("أنا نادٍ")+'</b><span class="meta">'+T("انشر إعلانات وابحث عن لاعبين")+'</span></button><button data-newk style="grid-column:1/-1"><b>'+T("أنا مدرب")+'</b><span class="meta">'+T("اعرض خبرتك وشهاداتك ودع الأندية تجدك")+'</span></button></div>'}
   ${isStandalone()?'':'<button class="btn gh" data-install style="width:100%;margin-top:18px">'+T("📲 ثبّت كشّاف على شاشتك الرئيسية")+'</button>'}
   <h2 class="t" style="margin-top:22px">⚙️ ${T("الإعدادات")}</h2>${setHTML()}`;
 }
