@@ -73,10 +73,20 @@ export default {
     if (p.startsWith('/m/') && (req.method === 'GET' || req.method === 'HEAD')) {
       const key = decodeURIComponent(p.slice(3));
       if (!/^[\w-]+\/[\w.]+$/.test(key)) return new Response('not found', { status: 404 });
+      // صور وفيديوهات القاصرين: للمسجّلين فقط (التوكن بكوكي kf_s). إذا تعذّر الفحص نعتبره قاصراً (fail closed)
+      const ck = /(?:^|;\s*)kf_s=([\w.-]+)/.exec(req.headers.get('cookie') || '');
+      const isMinor = await fetch(SB + '/rest/v1/rpc/media_is_minor', { method: 'POST', headers: { apikey: KEY, 'content-type': 'application/json' }, body: JSON.stringify({ k: key }) })
+        .then(r => r.ok ? r.json() : true).catch(() => true);
+      if (isMinor !== false) {
+        const su = ck ? await userOf(new Request(req.url, { headers: { authorization: 'Bearer ' + ck[1] } })) : null;
+        if (!su) return new Response('غير متاح', { status: 403, headers: { 'cache-control': 'no-store', 'content-type': 'text/plain; charset=utf-8' } });
+      }
       const obj = await env.MEDIA.get(key, { range: req.headers, onlyIf: req.headers });
       if (!obj) return new Response('not found', { status: 404 });
       const h = new Headers();
       obj.writeHttpMetadata(h);
+      if (isMinor !== false) h.set('cache-control', 'private, max-age=300');
+      h.set('vary', 'cookie');
       h.set('etag', obj.httpEtag);
       h.set('accept-ranges', 'bytes');
       h.set('x-content-type-options', 'nosniff');

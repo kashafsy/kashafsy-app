@@ -489,7 +489,7 @@ if(LANG==='en'){
 }
 
 /* ===== كشّاف: الاتصال بـ Supabase (بدون مكتبات) ===== */
-const BUILD='20261224125856';
+const BUILD='20261224135052';
 const SB_URL='https://htkpxrcrpvtaklaegjgp.supabase.co';
 const SB_KEY='sb_publishable_52590jumF112-DpvH1ZnwQ_7QPb9y6L';
 const GOOGLE_ON=true;
@@ -497,7 +497,10 @@ const blobUrl=id=>{id=String(id||'');const r2=id.startsWith('r2:');if(r2)id=id.s
 const KB=(()=>{
   const LS='kashaf_sess';let sess=null;
   try{sess=JSON.parse(localStorage.getItem(LS)||'null')}catch(e){}
-  const save=s=>{sess=s;try{s?localStorage.setItem(LS,JSON.stringify(s)):localStorage.removeItem(LS)}catch(e){}};
+  // كوكي kf_s يسمح للسيرفر بعرض صور القاصرين للمسجّلين فقط (يتجدد مع التوكن)
+  const save=s=>{sess=s;try{s?localStorage.setItem(LS,JSON.stringify(s)):localStorage.removeItem(LS)}catch(e){}
+    try{document.cookie=s?'kf_s='+s.access_token+'; Path=/; Max-Age=3600; SameSite=Lax; Secure':'kf_s=; Path=/; Max-Age=0; SameSite=Lax; Secure'}catch(e){}};
+  if(sess)save(sess);
   const sub=t=>{try{return JSON.parse(decodeURIComponent(escape(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))))}catch(e){return {}}};
   const fromTok=t=>{const c=sub(t.access_token);return{access_token:t.access_token,refresh_token:t.refresh_token,
     expires_at:t.expires_at?t.expires_at*1000:Date.now()+(+t.expires_in||3600)*1000,uid:(t.user&&t.user.id)||c.sub,email:(t.user&&t.user.email)||c.email||'',fan:((t.user&&t.user.user_metadata)||c.user_metadata||{}).fan||'',hasPw:!!((t.user&&t.user.user_metadata)||c.user_metadata||{}).has_pw}};
