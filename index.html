@@ -489,7 +489,7 @@ if(LANG==='en'){
 }
 
 /* ===== كشّاف: الاتصال بـ Supabase (بدون مكتبات) ===== */
-const BUILD='20261224124427';
+const BUILD='20261224125856';
 const SB_URL='https://htkpxrcrpvtaklaegjgp.supabase.co';
 const SB_KEY='sb_publishable_52590jumF112-DpvH1ZnwQ_7QPb9y6L';
 const GOOGLE_ON=true;
@@ -1372,7 +1372,9 @@ document.addEventListener('click',async e=>{
   else if(d.go){closeM();location.hash=d.go}
   else if('back'in d)history.length>1?history.back():location.hash='home';
   else if('close'in d)closeM();
-  else if('newp'in d)playerForm();else if('newc'in d)clubForm();else if('newk'in d)coachForm();
+  else if('newp'in d){if(me&&myProfiles().filter(([t])=>t==='p').length>=1&&!admin){toast(T("عندك ملف لاعب. كل حساب إلو ملف لاعب واحد، وفيك تعدّله من صفحتك."));return}playerForm()}
+  else if('newc'in d){if(me&&myProfiles().filter(([t])=>t==='c').length>=3&&!admin){toast(T("وصلت للحد: 3 أندية لكل حساب."));return}clubForm()}
+  else if('newk'in d){if(me&&myProfiles().filter(([t])=>t==='k').length>=1&&!admin){toast(T("عندك ملف مدرب. كل حساب إلو ملف مدرب واحد، وفيك تعدّله من صفحتك."));return}coachForm()}
   else if('editp'in d){closeMenus();playerForm(players.find(p=>p.id===pid))}
   else if('editc'in d){closeMenus();clubForm(clubs.find(c=>c.id===pid))}
   else if('editk'in d){closeMenus();coachForm(coaches.find(k=>k.id===pid))}
@@ -1567,7 +1569,7 @@ document.addEventListener('submit',async e=>{
   }
   }catch(x){const xm=String(x&&x.message||'');if(b)b.disabled=false;
     if(/bad words/.test(xm)){err.textContent=BADMSG;return}
-    if(/limit reached/.test(xm)){err.textContent=''+T("وصلت إلى الحد المسموح اليوم. حاول غداً.")+'';return}
+    if(/limit reached/.test(xm)){err.textContent=F.id==='pF'||F.id==='kF'||F.id==='cF'?T("وصلت للحد: ملف لاعب واحد، وملف مدرب واحد، و3 أندية لكل حساب."):''+T("وصلت إلى الحد المسموح اليوم. حاول غداً.")+'';return}
     if(/guardian required/.test(xm)){err.textContent=T("أضف رقم وليّ أمرك أو كفيل فوق 18 سنة أولاً.");return}
     if(/not allowed/.test(xm)){err.textContent=''+T("هذا النوع من التواصل غير مسموح.")+'';return}
     if(xm==='nsfw'){err.textContent=''+T("هذا المحتوى لا يتوافق مع قواعد كشّاف، ولا يمكن نشره.")+'';return}
