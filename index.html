@@ -488,6 +488,7 @@ if(LANG==='en'){
 }
 
 /* ===== كشّاف: الاتصال بـ Supabase (بدون مكتبات) ===== */
+const BUILD='20261224122955';
 const SB_URL='https://htkpxrcrpvtaklaegjgp.supabase.co';
 const SB_KEY='sb_publishable_52590jumF112-DpvH1ZnwQ_7QPb9y6L';
 const GOOGLE_ON=true;
@@ -1188,7 +1189,7 @@ function renderMe(){
 }
 
 function openM(h,full){$('#mB').innerHTML=h;$('#mS .sheet').classList.toggle('full',!!full);$('#mS').hidden=false;document.body.style.overflow='hidden'}
-function closeM(){$('#mS').hidden=true;const cb=document.getElementById('chBox');if(cb)cb.removeAttribute('id');document.body.style.overflow=''}
+function closeM(){setTimeout(()=>{try{softReload()}catch(e){}},400);$('#mS').hidden=true;const cb=document.getElementById('chBox');if(cb)cb.removeAttribute('id');document.body.style.overflow=''}
 function playerForm(p){p=p||{};openM(`<h2>${p.id?''+T("تعديل الملف الشخصي")+'':''+T("ملف شخصي للاعب")+''}</h2>
   <form class="f" id="pF" data-id="${esc(p.id||'')}" novalidate>
   <div class="two"><label class="field">${T("الاسم الكامل")}<input class="in" name="name" required maxlength="50" value="${esc(p.name||'')}"></label>
@@ -1603,6 +1604,14 @@ function chatBody(r){const l=convMsgs(r.id);
   return l.length?l.map(m=>`<div class="msg ${m.ownerId===me?'me':'th'}">${esc(m.text)}<small>${ago(m.at)}${m.ownerId!==me?` · <button class="lnk" style="font-size:11px;color:inherit" data-report="message:${esc(m.id)}">${T("إبلاغ")}</button>`:''}</small></div>`).join(''):`<p class="meta" style="text-align:center">${T("لا توجد رسائل بعد. اكتب أول رسالة 👋")}</p>`}
 let chatT=0;
 setInterval(()=>{if(me&&document.visibilityState==='visible'&&!chOpen()){KB.poke('messages');KB.poke('creqs')}},8000);
+// تحديث تلقائي: إذا نزلت نسخة جديدة والتطبيق مفتوح من زمان، منعيد التحميل بهدوء
+let _newBuild=false,_lastChk=0;
+async function chkBuild(){if(Date.now()-_lastChk<60000)return;_lastChk=Date.now();
+  try{const t=await (await fetch('/?vc='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD){_newBuild=true;softReload()}}catch(e){}}
+function softReload(){if(!_newBuild)return;const busy=!$('#mS').hidden||(document.activeElement&&/INPUT|TEXTAREA/.test(document.activeElement.tagName));if(!busy)location.reload()}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chkBuild()});
+setInterval(()=>{if(document.visibilityState==='visible')chkBuild()},10*60000);
+setTimeout(chkBuild,15000);
 document.addEventListener('visibilitychange',()=>{if(me&&document.visibilityState==='visible'){KB.poke('creqs');KB.poke('messages')}});
 function openChat(id){const r=creqs.find(x=>x.id===id);if(!convOK(r))return;const o=convOther(r);
   openM(`<h2 style="display:flex;align-items:center;gap:10px"><span class="av${o.t==='c'?' club':''}" style="width:38px;height:38px">${o.x?av(o.x):'؟'}</span>${o.x?`<button class="lnk" style="font-size:inherit;font-weight:700;color:inherit" data-go="${o.t}-${esc(o.x.id)}">${esc(o.x.name)}</button>`:T("حساب محذوف")}<span style="margin-inline-start:auto;font-size:15px">${menu('chat',[mi(`data-chblock="${esc(id)}"`,'🚫 '+T("حظر"),true),mi(`data-chclr="${esc(id)}"`,'🗑 '+T("مسح المحادثة"),true),o.x?mi(`data-report="${o.t}:${esc(o.x.id)}"`,'⚠️ '+T("إبلاغ")):''])}</span></h2>
