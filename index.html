@@ -489,7 +489,7 @@ if(LANG==='en'){
 }
 
 /* ===== كشّاف: الاتصال بـ Supabase (بدون مكتبات) ===== */
-const BUILD='20261224135052';
+const BUILD='20261224135727';
 const SB_URL='https://htkpxrcrpvtaklaegjgp.supabase.co';
 const SB_KEY='sb_publishable_52590jumF112-DpvH1ZnwQ_7QPb9y6L';
 const GOOGLE_ON=true;
@@ -1753,7 +1753,8 @@ async function pushOff(silent){try{const sub=await pushSub(false);if(sub){await 
 window.pushOff=pushOff;
 const pushOnNow=()=>{try{return pushState()==='granted'&&localStorage.getItem('kashaf_push')==='1'}catch(e){return false}};
 let _pushSynced=false;
-async function pushSync(){if(_pushSynced||!me||!pushOnNow())return;_pushSynced=true;try{const sub=await pushSub(true);if(sub)await KB.savePush(sub.toJSON())}catch(e){}}
+// يحفظ الاشتراك عند كل فتح للتطبيق إذا الإذن ممنوح، حتى لو ضاع علم localStorage (مثلاً بعد مسح بيانات المتصفح)
+async function pushSync(){if(_pushSynced||!me||pushState()!=='granted')return;_pushSynced=true;try{const sub=await pushSub(true);if(sub){await KB.savePush(sub.toJSON());try{localStorage.setItem('kashaf_push','1')}catch(e){}}}catch(e){console.warn('push sync',e)}}
 function pushBanner(){if(!me)return '';const st=pushState();if(st==='granted'&&pushOnNow())return '';if(st==='denied'||st==='no')return '';
   try{if(localStorage.getItem('kashaf_pushx'))return ''}catch(e){}
   return `<div class="pushb"><span>🔔 <b>${T("فعّل الإشعارات")}</b><small>${T("لتعرف فوراً لما حدا يراسلك أو يعلّق على منشورك")}</small></span><button class="btn pri sm" data-pushon>${T("تفعيل")}</button><button class="mini" data-pushx aria-label="${T("إخفاء")}">✕</button></div>`}
