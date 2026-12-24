@@ -730,14 +730,18 @@ const KM=(()=>{
 </script>
 <script>
 {
-const POS={gk:''+T("حارس مرمى")+'',cb:''+T("قلب دفاع")+'',fb:''+T("ظهير")+'',dm:''+T("وسط مدافع")+'',cm:''+T("وسط")+'',w:''+T("جناح")+'',st:''+T("مهاجم")+''};
-const POSS={gk:'GK',cb:'CB',fb:'FB',dm:'DM',cm:'CM',w:'W',st:'ST'};
+// 11 مركز. fb و w قدام (لملفات قديمة) بيضلّوا يبيّنوا بس ما بينختاروا من جديد
+const POS11={gk:T("حارس مرمى"),cb:T("قلب دفاع"),rb:T("ظهير يمين"),lb:T("ظهير يسار"),dm:T("وسط ارتكاز"),cm:T("وسط محور"),am:T("وسط متقدم"),rw:T("جناح يمين"),lw:T("جناح يسار"),ss:T("مهاجم ثاني"),st:T("رأس حربة")};
+const POS={...POS11,fb:T("ظهير"),w:T("جناح")};
+const POSS={gk:'GK',cb:'CB',rb:'RB',lb:'LB',dm:'CDM',cm:'CM',am:'CAM',rw:'RW',lw:'LW',ss:'SS',st:'ST',fb:'FB',w:'W'};
+const PFAM={rb:'fb',lb:'fb',fb:'fb',rw:'w',lw:'w',w:'w'};
+const posMatch=(a,b)=>a===b||(!!PFAM[a]&&PFAM[a]===PFAM[b]&&(a===PFAM[a]||b===PFAM[b]));
 const LVL={pro:''+T("الدوري الممتاز")+'',d1:''+T("الدرجة الأولى")+'',d2:''+T("الدرجة الثانية")+'',acad:''+T("أكاديمية")+'',am:''+T("فريق هواة")+''};
 const CITIES=['دمشق','ريف دمشق','حلب','حمص','حماة','اللاذقية','طرطوس','درعا','السويداء','دير الزور','إدلب','الرقة','الحسكة'];
 const FOOT={r:''+T("يمين")+'',l:''+T("يسار")+'',b:''+T("الاثنتان")+''};
 const COACH={head:''+T("مدرب أول")+'',asst:''+T("مدرب مساعد")+'',gk:''+T("مدرب حراس")+'',fit:''+T("مدرب لياقة")+'',youth:''+T("مدرب فئات عمرية")+''};
 const LIC={none:''+T("بدون شهادة")+'',local:''+T("شهادة محلية")+'',afcc:'AFC C',afcb:'AFC B',afca:'AFC A',pro:'AFC Pro'};
-const ADPOS={...POS,coach:''+T("مدرب")+''};
+const ADPOS={...POS,coach:''+T("مدرب")+''};const ADPOS11={...POS11,coach:''+T("مدرب")+''};
 const GEN={m:''+T("ذكر")+'',f:''+T("أنثى")+''},GENAD={'':''+T("الكل")+'',m:''+T("شباب")+'',f:''+T("بنات")+''};
 const genSel=(val)=>`<label class="field">${T("الجنس")}<select class="in" name="gender" required><option value=""${val?'':' selected'}>${T("اختر")}</option><option value="m"${val==='m'?' selected':''}>${T("ذكر")}</option><option value="f"${val==='f'?' selected':''}>${T("أنثى")}</option></select></label>`;
 const fTag=x=>x.gender==='f'?' <span class="tag fem">'+T("سيدات")+'</span>':'';
@@ -773,7 +777,7 @@ const pendTag=x=>x.avatarId&&x.avatarStatus!=='ok'&&(admin||(me&&x.ownerId===me)
 const visible=p=>{if(!me&&p.authorType==='player'){const a=players.find(x=>x.id===p.authorId);if(a&&minor(a))return false}return !p.status||p.status==='ok'||admin||(me&&p.ownerId===me)};
 function wa(p,msg){let d=String(p||'').replace(/\D/g,'');if(d.startsWith('00'))d=d.slice(2);if(d.startsWith('0'))d='963'+d.slice(1);else if(d.length<=9)d='963'+d;return 'https://wa.me/'+d+(msg?'?text='+encodeURIComponent(msg):'')}
 const opts=(o,all)=>(all?`<option value="">${all}</option>`:'')+Object.entries(o).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
-$('#pPos').innerHTML=opts(POS,''+T("كل المراكز")+'');
+$('#pPos').innerHTML=opts(POS11,''+T("كل المراكز")+'');
 $('#pCity').innerHTML='<option value="">'+T("كل المدن")+'</option>'+CITIES.map(c=>`<option value="${c}">${TC(c)}</option>`).join('');
 $('#cCity').innerHTML=$('#kCity').innerHTML=$('#pCity').innerHTML;
 $('#cLvl').innerHTML=opts(LVL,''+T("كل المستويات")+'');$('#kRole').innerHTML=opts(COACH,''+T("كل الاختصاصات")+'');
@@ -910,7 +914,7 @@ function suggestions(){
   const l=all.slice(0,10);if(!l.length)return '';
   return `<div class="sgbox"><h3 class="sh" style="margin-top:0">${T("حسابات مقترحة لك")}${myCity?' '+T("من")+' '+esc(TC(myCity))+' '+T("وغيرها")+'':''}</h3><div class="sgrow">${l.map(([t,x])=>`<div class="sg"><button class="sgav${t==='c'?' club':''}" data-go="${t}-${esc(x.id)}" aria-label="${esc(x.name)}">${av(x)}</button><b>${esc(x.name)}</b><small>${esc(sub2(ATYPE[t],x)||'')} · ${esc(TC(x.city))}</small><button class="btn yl sm" data-follow="${t}:${esc(x.id)}">${T("+ متابعة")}</button></div>`).join('')}</div></div>`;
 }
-function adsFor(p){const a=age(p);return openAds().filter(d=>(!d.pos||d.pos===p.pos)&&d.pos!=='coach'&&(!d.gen||d.gen===p.gender)&&(a===null||((!d.ageFrom||a>=+d.ageFrom)&&(!d.ageTo||a<=+d.ageTo))))}
+function adsFor(p){const a=age(p);return openAds().filter(d=>(!d.pos||posMatch(d.pos,p.pos))&&d.pos!=='coach'&&(!d.gen||d.gen===p.gender)&&(a===null||((!d.ageFrom||a>=+d.ageFrom)&&(!d.ageTo||a<=+d.ageTo))))}
 function matchBox(){const mp=me?players.filter(p=>p.ownerId===me):[];if(!mp.length)return '';const p=mp[0],l=adsFor(p);if(!l.length)return '';const cityN=l.filter(d=>{const c=clubs.find(c=>c.id===d.clubId);return c&&c.city===p.city}).length;
   return `<a class="match" href="#clubs"><span>🎯 <b>${l.length} ${T("إعلان «مطلوب» يناسب مركزك")}</b><small>${cityN?cityN+' '+T("منها في")+' '+esc(TC(p.city)):T("شاهد الأندية التي تبحث عن لاعبين")}</small></span><span class="btn yl sm">${T("شاهد")}</span></a>`}
 function welcomeSheet(t){openM(`<h2>🎉 ${T("أهلاً بك في كشّاف!")}</h2><p class="note">${t==='c'?T("تابع لاعبين ومدربين من مدينتك لتصلك منشوراتهم، وانشر أول إعلان «مطلوب».")
@@ -931,7 +935,7 @@ function renderHome(){
 function renderPlayers(){
   let l=players.filter(p=>{const a=age(p);
     if(f.q&&!`${p.name} ${p.club||''}`.includes(f.q))return false;
-    if(f.pos&&p.pos!==f.pos)return false;if(f.gen&&p.gender!==f.gen)return false;if(f.city&&p.city!==f.city)return false;if(f.free&&p.club)return false;
+    if(f.pos&&!posMatch(f.pos,p.pos))return false;if(f.gen&&p.gender!==f.gen)return false;if(f.city&&p.city!==f.city)return false;if(f.free&&p.club)return false;
     if(f.age){const[lo,hi]=f.age.split('-').map(Number);if(a===null||a<lo||a>hi)return false}return true});
   l.sort({new:(a,b)=>(b.createdAt||0)-(a.createdAt||0),goals:(a,b)=>(+b.goals||0)-(+a.goals||0),young:(a,b)=>(b.birthYear||0)-(a.birthYear||0)}[f.sort]);
   $('#pList').innerHTML=!loaded?'<div class="empty">'+T("جارٍ التحميل…")+'</div>':l.length?l.map(pCard).join(''):'<div class="empty">'+T("لم نجد لاعبين بهذه المعايير.")+'</div>';
@@ -1189,7 +1193,7 @@ function playerForm(p){p=p||{};openM(`<h2>${p.id?''+T("تعديل الملف ا�
   <form class="f" id="pF" data-id="${esc(p.id||'')}" novalidate>
   <div class="two"><label class="field">${T("الاسم الكامل")}<input class="in" name="name" required maxlength="50" value="${esc(p.name||'')}"></label>
   ${genSel(p.gender)}</div>
-  <div class="three"><label class="field">${T("المركز")}<select class="in" name="pos">${Object.entries(POS).map(([k,v])=>`<option value="${k}"${p.pos===k?' selected':''}>${v}</option>`).join('')}</select></label>
+  <div class="three"><label class="field">${T("المركز")}<select class="in" name="pos">${Object.entries({...POS11,...(PFAM[p.pos]===p.pos?{[p.pos]:POS[p.pos]}:{})}).map(([k,v])=>`<option value="${k}"${p.pos===k?' selected':''}>${v}</option>`).join('')}</select></label>
   <label class="field">${T("سنة الميلاد")}<input class="in" name="birthYear" type="number" min="1960" max="${YEAR-13}" inputmode="numeric" required value="${esc(p.birthYear||'')}"></label>
   <label class="field">${T("القدم")}<select class="in" name="foot">${Object.entries(FOOT).map(([k,v])=>`<option value="${k}"${p.foot===k?' selected':''}>${v}</option>`).join('')}</select></label></div>
   <div class="three"><label class="field">${T("الطول (سم)")}<input class="in" name="height" type="number" min="120" max="220" inputmode="numeric" value="${esc(p.height||'')}"></label>
@@ -1246,11 +1250,11 @@ function coachForm(k){k=k||{};openM(`<h2>${k.id?''+T("تعديل الملف ال
 function dealForm(cid){openM(`<h2>${T("أعلن صفقة")}</h2><p class="note">${T("انضم لاعب إلى ناديكم عن طريق كشّاف؟ أخبروا الجميع.")}</p><form class="f" id="dF" data-cid="${esc(cid)}" novalidate>
   <label class="field">${T("اللاعب من كشّاف")}<select class="in" name="pid"><option value="">${T("— اختر أو اكتب الاسم في الأسفل —")}</option>${players.slice().sort((a,b)=>a.name.localeCompare(b.name,'ar')).map(p=>`<option value="${esc(p.id)}">${esc(p.name)} · ${esc(POS[p.pos]||'')}</option>`).join('')}</select></label>
   <label class="field">${T("أو اسم اللاعب")}<input class="in" name="pname" maxlength="50"></label>
-  <label class="field">${T("المركز")}<select class="in" name="pos">${opts(ADPOS)}</select></label>
+  <label class="field">${T("المركز")}<select class="in" name="pos">${opts(ADPOS11)}</select></label>
   <label class="field">${T("ملاحظة")}<input class="in" name="note" maxlength="80" placeholder="${T("مثلاً: عقد لموسم واحد")}"></label>
   <p class="err" id="fErr"></p><button class="btn pri">${T("أعلن")}</button></form>`)}
 function adForm(cid){openM(`<h2>${T("إعلان «مطلوب»")}</h2><form class="f" id="aF" data-cid="${esc(cid)}" novalidate>
-  <div class="two"><label class="field">${T("المطلوب")}<select class="in" name="pos">${opts(ADPOS)}</select></label><label class="field">${T("الفئة")}<select class="in" name="gen"><option value="">${T("الكل")}</option><option value="m">${T("شباب")}</option><option value="f">${T("بنات")}</option></select></label></div>
+  <div class="two"><label class="field">${T("المطلوب")}<select class="in" name="pos">${opts(ADPOS11)}</select></label><label class="field">${T("الفئة")}<select class="in" name="gen"><option value="">${T("الكل")}</option><option value="m">${T("شباب")}</option><option value="f">${T("بنات")}</option></select></label></div>
   <div class="two"><label class="field">${T("العمر من")}<input class="in" name="ageFrom" type="number" min="8" max="45" inputmode="numeric"></label><label class="field">${T("إلى")}<input class="in" name="ageTo" type="number" min="8" max="45" inputmode="numeric"></label></div>
   <label class="field">${T("تفاصيل")}<textarea class="in" name="note" rows="3" maxlength="200" placeholder="${T("مثلاً: تجارب أداء يوم الجمعة الساعة 4 في ملعب النادي")}"></textarea></label>
   <p class="err" id="fErr"></p><button class="btn pri">${T("انشر الإعلان")}</button></form>`)}
@@ -1307,12 +1311,12 @@ function notifs(){
   const by={};reacts.filter(r=>myPosts.has(r.postId)&&r.uid!==me).forEach(r=>(by[r.postId]=by[r.postId]||[]).push(r));
   for(const[pid,rs]of Object.entries(by)){const p=posts.find(x=>x.id===pid);if(p)out.push({at:Math.max(...rs.map(r=>r.at||0)),t:`${rs.length} ${T("تفاعل مع لقطتك «")}${(p.caption||''+T("منشور")+'').slice(0,30)}»`,go:(PFX[p.authorType]||'p')+'-'+p.authorId})}
   const mp=players.filter(p=>p.ownerId===me),mk=coaches.filter(k=>k.ownerId===me);
-  openAds().forEach(a=>{const c=clubs.find(x=>x.id===a.clubId);if(c&&c.ownerId!==me&&(mp.some(p=>p.pos===a.pos)||(mk.length&&a.pos==='coach')))out.push({at:a.createdAt||0,t:`${c.name} ${T("يبحث عن")} ${ADPOS[a.pos]}${T("، قد يناسبك")}`,go:'c-'+c.id})});
+  openAds().forEach(a=>{const c=clubs.find(x=>x.id===a.clubId);if(c&&c.ownerId!==me&&(mp.some(p=>posMatch(p.pos,a.pos))||(mk.length&&a.pos==='coach')))out.push({at:a.createdAt||0,t:`${c.name} ${T("يبحث عن")} ${ADPOS[a.pos]}${T("، قد يناسبك")}`,go:'c-'+c.id})});
   deals.filter(d=>mp.some(p=>p.id===d.playerId)).forEach(d=>{const c=clubs.find(x=>x.id===d.clubId);if(c)out.push({at:d.createdAt||0,t:`${T("مبروك! أُعلنت صفقة انضمامك إلى")}${c.name}`,go:'c-'+c.id})});
   const P=curPoll();if(P){if(P.open)out.push({at:P.createdAt||0,t:P.candidates.some(id=>myPosts.has(id))?''+T("لقطتك مرشّحة لهدف الأسبوع! أخبر أصدقاءك ليصوّتوا لك")+'':''+T("بدأ التصويت على هدف الأسبوع")+'',go:'home'});else if(P.winner&&myPosts.has(P.winner))out.push({at:(P.createdAt||0)+1,t:''+T("🏆 لقطتك فازت بهدف الأسبوع!")+'',go:'home'})}
   endorse.filter(e=>mp.some(p=>p.id===e.playerId)&&e.ownerId!==me).forEach(e=>{const f=profOf(e.fromType,e.fromId);if(f)out.push({at:e.at||0,t:`👍 ${f.name} ${T("أوصى بك: «")}${(e.text||'').slice(0,60)}»`,go:'p-'+e.playerId})});
   const mc=new Set(clubs.filter(c=>c.ownerId===me).map(c=>c.id));
-  ads.filter(a=>mc.has(a.clubId)&&a.open!==false).forEach(a=>{(a.pos==='coach'?coaches.filter(k=>!k.club&&(k.createdAt||0)>(a.createdAt||0)).map(k=>({at:k.createdAt||0,t:`${T("مدرب جديد متاح:")} ${k.name}`,go:'k-'+k.id})):players.filter(p=>p.pos===a.pos&&!p.club&&(p.createdAt||0)>(a.createdAt||0)).map(p=>({at:p.createdAt||0,t:`${T("لاعب جديد يناسب إعلانك:")} ${p.name} (${POS[p.pos]})`,go:'p-'+p.id}))).forEach(x=>out.push(x))});
+  ads.filter(a=>mc.has(a.clubId)&&a.open!==false).forEach(a=>{(a.pos==='coach'?coaches.filter(k=>!k.club&&(k.createdAt||0)>(a.createdAt||0)).map(k=>({at:k.createdAt||0,t:`${T("مدرب جديد متاح:")} ${k.name}`,go:'k-'+k.id})):players.filter(p=>posMatch(p.pos,a.pos)&&!p.club&&(p.createdAt||0)>(a.createdAt||0)).map(p=>({at:p.createdAt||0,t:`${T("لاعب جديد يناسب إعلانك:")} ${p.name} (${POS[p.pos]})`,go:'p-'+p.id}))).forEach(x=>out.push(x))});
   if(admin){const pq=pendingItems();const n=pq.av.length+pq.posts.length;if(n)out.push({at:Math.max(...pq.av.map(([,x])=>x.createdAt||0),...pq.posts.map(p=>p.createdAt||0),1),t:`${T("في")} ${n} ${T("صورة أو منشور بانتظار مراجعتك")}`,go:'me'});if(pq.rp.length)out.push({at:pq.rp[0].at||1,t:`${T("في")} ${pq.rp.length} ${T("بلاغ بانتظارك")}`,go:'me'})}
   creqs.filter(r=>r.toOwner===me&&r.status==='pending').forEach(r=>{const f=profOf(r.fromType,r.fromId);out.push({at:r.at||0,t:`${f?f.name:''+T("شخص ما")+''} ${T("أرسل لك طلب مراسلة: «")}${(r.msg||'').slice(0,60)}»`,go:'notif'})});
   creqs.filter(r=>r.fromUid===me&&r.status!=='pending').forEach(r=>{const x=profOf(r.toType,r.toId);if(x)out.push({at:r.at2||r.at||0,t:r.status==='accepted'?`${x.name} ${T("وافق على طلب المراسلة، يمكنك مراسلته الآن")}`:`${x.name} ${T("اعتذر عن طلب المراسلة")}`,go:r.toType+'-'+x.id})});
