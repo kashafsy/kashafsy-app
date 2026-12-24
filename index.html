@@ -953,23 +953,23 @@ const myProfiles=()=>me?[...players.filter(p=>p.ownerId===me).map(x=>['p',x]),..
 function reqForm(tt,tid,direct){
   if(!me){needLogin();return}
   const all=myProfiles();if(!all.length){toast(''+T("أنشئ ملفاً شخصياً أولاً، ليعرف الطرف الآخر من يراسله.")+'');location.hash='me';return}
-  const x0=profOf(tt,tid);const mine=canFrom(tt,x0);if(!mine.length){toast(tt==='k'?''+T("يمكن للأندية فقط مراسلة المدربين.")+'':tt==='p'?''+T("يمكن للأندية والمدربين مراسلة اللاعبين، والمراسلة بين اللاعبين متاحة للبالغين (18+) فقط.")+'':''+T("يمكن للاعبين والمدربين فقط مراسلة الأندية.")+'');return}
+  const x0=profOf(tt,tid);const mine=canFrom(tt,x0);if(!mine.length){toast(tt==='k'?''+T("يمكن للأندية فقط مراسلة المدربين.")+'':tt==='p'?''+T("يمكن للأندية والمدربين مراسلة اللاعبين. واللاعبون يتراسلون مع من هم بنفس فئتهم: فوق 18 مع فوق 18، وتحت 18 مع تحت 18.")+'':''+T("يمكن للاعبين والمدربين فقط مراسلة الأندية.")+'');return}
   const x=profOf(tt,tid);if(!x)return;
   const[st,sp]=mine[0];
   const sugg=st==='c'?(tt==='k'?`${T("مرحباً كابتن، نحن")} ${sp.name}${T(". اطّلعنا على ملفك الشخصي في كشّاف ونودّ التحدث معك بخصوص تدريب الفريق.")}`:`${T("مرحباً، نحن")} ${sp.name}${T(". اطّلعنا على ملفك الشخصي في كشّاف ونحن بحاجة إلى لاعب في مركزك. نودّ التواصل معك.")}`)
     :st==='k'?`${T("مرحباً، معك الكابتن")} ${sp.name}${T(". اطّلعت على ملفك الشخصي في كشّاف وأعجبني أداؤك، وأودّ التحدث معك بخصوص فريقي.")}`
     :`${T("مرحباً، أنا")} ${sp.name} ${T("من كشّاف. أودّ التواصل معك.")}`;
-  direct=direct&&directOK(tt,x);
-  openM(`<h2>${direct?T("مراسلة مباشرة"):T("طلب مراسلة")}</h2><p class="note">${direct?`${T("ستصل رسالتك مباشرة إلى")} ${esc(x.name)} ${T("داخل التطبيق، وتُفتح المحادثة بينكما.")}`:`${T("سيصل طلبك إلى")} ${esc(x.name)}${tt==='p'&&minor(x)?' '+T("(لوليّ أمره)")+'':''}${T(". إذا وافق، سيظهر لك زر واتساب لمراسلته.")}`}</p>
+  direct=direct&&directOK(tt,x);const kidS=st==='p'&&minor(sp);
+  openM(`<h2>${direct?T("مراسلة مباشرة"):T("طلب مراسلة")}</h2><p class="note">${direct?`${T("ستصل رسالتك مباشرة إلى")} ${esc(x.name)} ${T("داخل التطبيق، وتُفتح المحادثة بينكما.")}`:`${T("سيصل طلبك إلى")} ${esc(x.name)}${kidS?T(". إذا وافق، تُفتح المحادثة بينكما داخل التطبيق."):(tt==='p'&&minor(x)?' '+T("(لوليّ أمره)")+'':'')+T(". إذا وافق، سيظهر لك زر واتساب لمراسلته.")}`}</p>
   <form class="f" id="rqF" data-tt="${esc(tt)}" data-tid="${esc(tid)}"${direct?' data-direct="1"':''} novalidate>
   ${mine.length>1?`<label class="field">${T("المراسلة باسم")}<select class="in" name="from">${mine.map(([t,p])=>`<option value="${t}:${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></label>`:`<input type="hidden" name="from" value="${mine[0][0]}:${esc(mine[0][1].id)}">`}
   <label class="field">${T("رسالتك")}<textarea class="in" name="msg" rows="4" maxlength="300">${esc(sugg)}</textarea></label>
-  ${direct?'':`<label class="chk"><input type="checkbox" name="share" checked> ${T("شارك رقمي معه ليتمكن من التواصل معي أيضاً")}</label>
+  ${direct||kidS?'':`<label class="chk"><input type="checkbox" name="share" checked> ${T("شارك رقمي معه ليتمكن من التواصل معي أيضاً")}</label>
   <p class="note">${T("إذا لم يكن في حسابك رقم، يمكنك كتابته في الرسالة. ويُمنع طلب المال أو أي معلومات خاصة.")}</p>`}
   <p class="err" id="fErr"></p><button class="btn pri">${direct?T("إرسال"):T("أرسل الطلب")}</button></form>`)}
 // قواعد التواصل: النادي ← لاعب/مدرب، المدرب ← لاعب، اللاعب/المدرب ← النادي، لاعب بالغ ← لاعب بالغ
 const ALLOW={p:['c','k','p'],k:['c'],c:['p','k']};
-const canFrom=(tt,x)=>myProfiles().filter(([t,p])=>(ALLOW[tt]||[]).includes(t)&&!(t==='p'&&tt==='p'&&(minor(p)||!x||minor(x)||(x.id===p.id))));
+const canFrom=(tt,x)=>myProfiles().filter(([t,p])=>(ALLOW[tt]||[]).includes(t)&&!(t==='p'&&tt==='p'&&(!x||x.id===p.id||minor(p)!==minor(x))));
 function waTemplate(ft,fp,club,ad){const link=`https://kashafsy.com/#${ft}-${fp.id}`,a=age(fp);
   const adTxt=ad?`${T("اطّلعت على إعلانكم في كشّاف بأنكم بحاجة إلى")} ${ADPOS[ad.pos]||''+T("لاعب")+''}${T("،")} `:''+T("اطّلعت على صفحة ناديكم في منصة كشّاف سوريا،")+' ';
   if(ft==='k')return `${T("السلام عليكم،\nمعكم الكابتن")} ${fp.name}${T("،")} ${COACH[fp.role]||''+T("مدرب")+''}${+fp.years?` ${T("بخبرة")} ${fp.years} ${T("سنوات")}`:''} ${T("من")} ${TC(fp.city)}.\n${adTxt}${T("وأودّ أن أعرض خبرتي على")} ${club.name}${T(".\nملفي الشخصي على كشّاف:")} ${link}${T("\nيسعدني التواصل معكم. شكراً لوقتكم.")}`;
@@ -991,9 +991,10 @@ function contactBtn(tt,x){
   if(me&&!canFrom(tt,x).length&&myProfiles().length)return '';
   const r0=myReq(x.id);
   if(tt==='c'&&x.phone&&(x.contactPref||'wa')==='wa'&&!(r0&&r0.status==='accepted'))return `<button class="btn wa sm" data-wac="${esc(x.id)}">${T("تواصل عبر واتساب")}</button>`;
-  const ph=contactPh(tt,x),r=r0,lab=tt==='p'&&minor(x)?''+T("مراسلة وليّ الأمر")+'':''+T("مراسلة")+'';
+  const kid=tt==='p'&&minor(x)&&canFrom(tt,x).some(([t])=>t==='p')&&!canFrom(tt,x).some(([t])=>t!=='p');
+  const ph=kid?'':contactPh(tt,x),r=r0,lab=tt==='p'&&minor(x)&&!kid?''+T("مراسلة وليّ الأمر")+'':''+T("مراسلة")+'';
   if(x.demo)return `<button class="btn wa sm" data-demo>${T("طلب مراسلة")}</button>`;
-  if(r&&r.status==='accepted'&&!(tt==='p'&&minor(x)))return `<button class="btn pri sm" data-chat="${esc(r.id)}">💬 ${T("محادثة")}${unreadOf(r)?` (${unreadOf(r)})`:''}</button>${ph&&x.contactPref==='wa'?` <a class="btn wa sm" href="${esc(wa(ph,''+T("مرحباً، أنا من أرسل لك طلب المراسلة في كشّاف.")+''))}" target="_blank" rel="noopener">WhatsApp</a>`:''}`;
+  if(r&&r.status==='accepted'&&convOK(r))return `<button class="btn pri sm" data-chat="${esc(r.id)}">💬 ${T("محادثة")}${unreadOf(r)?` (${unreadOf(r)})`:''}</button>${ph&&x.contactPref==='wa'?` <a class="btn wa sm" href="${esc(wa(ph,''+T("مرحباً، أنا من أرسل لك طلب المراسلة في كشّاف.")+''))}" target="_blank" rel="noopener">WhatsApp</a>`:''}`;
   if(r&&r.status==='accepted')return ph?`<a class="btn wa sm" href="${esc(wa(ph,''+T("مرحباً، أنا من أرسل لك طلب المراسلة في كشّاف.")+''))}" target="_blank" rel="noopener">${lab} ✓</a>`:'<span class="fcount">'+T("وافق على طلبك، لكن ليس لديه رقم. سيتواصل معك بنفسه.")+'</span>';
   if(r&&r.status==='blocked')return r.blockedBy===me?`<button class="btn ghl sm" data-unblock="${esc(r.id)}">${T("إلغاء الحظر")}</button>`:'';
   if(r&&r.status==='pending')return '<button class="btn ghl sm" disabled>'+T("الطلب مُرسل")+'</button>';
@@ -1323,7 +1324,7 @@ function renderNotif(){
   if(!me){$('#reqList').innerHTML='';$('#nList').innerHTML='<div class="empty">'+T("يجب تسجيل الدخول أولاً.")+'</div>';return}
   const inc=creqs.filter(r=>r.toOwner===me&&r.status==='pending').sort((a,b)=>(b.at||0)-(a.at||0)),pdl=myPendDeals();
   const pdH=pdl.length?`<div class="panel" style="margin-bottom:14px"><h2 class="t" style="margin-top:0">${T("صفقات بانتظار موافقتك")} (${pdl.length})</h2>${pdl.map(d=>{const c=clubs.find(x=>x.id===d.clubId),p=players.find(x=>x.id===d.playerId);return `<div class="rq"><div><b>${c?`<button class="lnk" style="margin:0" data-go="c-${esc(c.id)}">${esc(c.name)}</button>`:T("نادٍ")}</b> <span class="meta">· ${ago(d.createdAt)}</span><p class="rqm">${T("يريد إعلان انضمام")} ${esc(p?p.name:d.playerName)} ${T("إلى النادي.")}${d.note?' «'+esc(d.note)+'»':''}</p><p class="note" style="margin:4px 0 0">${T("لن تظهر الصفقة للناس إلا إذا وافقت.")}</p></div><div class="acts"><button class="btn pri sm" data-dealok="${esc(d.id)}">${T("موافقة ونشر")}</button><button class="mini" data-dealno="${esc(d.id)}">${T("رفض")}</button></div></div>`}).join('')}</div>`:'';
-  $('#reqList').innerHTML=pdH+(inc.length?`<div class="panel" style="margin-bottom:14px"><h2 class="t" style="margin-top:0">${T("طلبات مراسلة (")}${inc.length})</h2>${inc.map(r=>{const f=profOf(r.fromType,r.fromId),to=profOf(r.toType,r.toId);return `<div class="rq"><div><b>${f?`<button class="lnk" style="margin:0" data-go="${r.fromType}-${esc(f.id)}">${esc(f.name)}</button>`:''+T("حساب محذوف")+''}</b> <span class="meta">${f?esc(sub2(ATYPE[r.fromType],f)||''):''}${to?' '+T("· لـ")+' '+esc(to.name):''} · ${ago(r.at)}</span><p class="rqm">${esc(r.msg)}</p></div><div class="acts">${r.phone?`<a class="btn wa sm" href="${esc(wa(r.phone,''+T("مرحباً، وصلني طلبك في كشّاف.")+''))}" target="_blank" rel="noopener">${T("راسلهم عبر واتساب")}</a>`:''}${to&&r.toType==='p'&&minor(to)&&!to.guardianPhone?`<button class="btn pri sm" data-go="p-${esc(to.id)}">${T("أضف رقم وليّ الأمر للقبول")}</button>`:`<button class="btn pri sm" data-racc="${esc(r.id)}">${to&&contactPh(r.toType,to)?''+T("قبول ومشاركة رقمي")+'':''+T("قبول")+''}</button>`}<button class="mini" data-rdec="${esc(r.id)}">${T("رفض")}</button></div></div>`}).join('')}</div>`:'');
+  $('#reqList').innerHTML=pdH+(inc.length?`<div class="panel" style="margin-bottom:14px"><h2 class="t" style="margin-top:0">${T("طلبات مراسلة (")}${inc.length})</h2>${inc.map(r=>{const f=profOf(r.fromType,r.fromId),to=profOf(r.toType,r.toId);return `<div class="rq"><div><b>${f?`<button class="lnk" style="margin:0" data-go="${r.fromType}-${esc(f.id)}">${esc(f.name)}</button>`:''+T("حساب محذوف")+''}</b> <span class="meta">${f?esc(sub2(ATYPE[r.fromType],f)||''):''}${to?' '+T("· لـ")+' '+esc(to.name):''} · ${ago(r.at)}</span><p class="rqm">${esc(r.msg)}</p></div><div class="acts">${r.phone?`<a class="btn wa sm" href="${esc(wa(r.phone,''+T("مرحباً، وصلني طلبك في كشّاف.")+''))}" target="_blank" rel="noopener">${T("راسلهم عبر واتساب")}</a>`:''}${to&&r.toType==='p'&&minor(to)&&!to.guardianPhone&&!kidPair(r)?`<button class="btn pri sm" data-go="p-${esc(to.id)}">${T("أضف رقم وليّ الأمر للقبول")}</button>`:`<button class="btn pri sm" data-racc="${esc(r.id)}">${to&&contactPh(r.toType,to)?''+T("قبول ومشاركة رقمي")+'':''+T("قبول")+''}</button>`}<button class="mini" data-rdec="${esc(r.id)}">${T("رفض")}</button></div></div>`}).join('')}</div>`:'');
   const s0=seen(),l=notifs();
   $('#nList').innerHTML=l.length?l.map(x=>`<button class="nt${x.at>s0?' new':''}" data-ngo="${esc(x.go)}"><i></i><span>${esc(x.t)}<small>${ago(x.at)}</small></span></button>`).join(''):'<div class="empty">'+T("لا توجد إشعارات حتى الآن. أنشئ ملفك الشخصي وانشر، وستصلك الإشعارات هنا.")+'</div>';
   try{localStorage.setItem('kashaf.seen',Date.now())}catch(x){}setTimeout(updateBell,0);
@@ -1509,7 +1510,7 @@ document.addEventListener('submit',async e=>{
   if(F.id==='rqF'){
     const[ft,...fr]=v('from').split(':'),fid=fr.join(':'),fp=profOf(ft,fid),x=profOf(F.dataset.tt,F.dataset.tid);
     if(!fp||!x){err.textContent=''+T("حدث خطأ، حاول مرة أخرى.")+'';return}if(!v('msg')){err.textContent=''+T("اكتب رسالة قصيرة.")+'';return}
-    b.disabled=true;await db.collection('creqs').doc(reqId(x.id)).set({fromUid:me,fromType:ft,fromId:fid,toType:F.dataset.tt,toId:x.id,toOwner:x.ownerId||'',msg:v('msg').slice(0,300),phone:F.share&&F.share.checked?(contactPh(ft,fp)||''):'',status:'pending',at:Date.now()});
+    b.disabled=true;await db.collection('creqs').doc(reqId(x.id)).set({fromUid:me,fromType:ft,fromId:fid,toType:F.dataset.tt,toId:x.id,toOwner:x.ownerId||'',msg:v('msg').slice(0,300),phone:F.share&&F.share.checked&&!(ft==='p'&&minor(fp))?(contactPh(ft,fp)||''):'',status:'pending',at:Date.now()});
     if(F.dataset.direct){const rid=reqId(x.id);try{await KB.refresh('creqs')}catch(x){}const r=creqs.find(q=>q.id===rid);
       if(convOK(r)){try{await db.collection('messages').doc(newId('m')).set({creqId:rid,text:v('msg').slice(0,1000),ownerId:me,at:Date.now()})}catch(x){}try{await KB.refresh('messages')}catch(x){}openChat(rid);return}}
     closeM();toast(''+T("أُرسل الطلب ✓ سيصلك إشعار عند الرد")+'');
@@ -1568,7 +1569,8 @@ function newMsgAlert(){if(!me)return;const open=(chOpen()||{}).dataset;
   if(!o.x)KB.poke(o.t==='c'?'clubs':o.t==='k'?'coaches':'players');toast(`💬 ${o.x?`${T("رسالة جديدة من")} ${o.x.name}`:T("رسالة جديدة")}: ${String(l[l.length-1].text||'').slice(0,60)}`);
   const b=document.getElementById('chatB');if(b){b.classList.remove('ping');void b.offsetWidth;b.classList.add('ping')}
   try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}}
-const convMinor=r=>r.toType==='p'&&(()=>{const t=profOf('p',r.toId);return t?minor(t):false})();
+const kidPair=r=>r.toType==='p'&&r.fromType==='p'&&(()=>{const a=profOf('p',r.fromId),b=profOf('p',r.toId);return !!(a&&b&&minor(a)&&minor(b))})();
+const convMinor=r=>r.toType==='p'&&!kidPair(r)&&(()=>{const t=profOf('p',r.toId);return t?minor(t):false})();
 const convOK=r=>r&&r.status==='accepted'&&!convMinor(r);
 const myConvs=()=>me?creqs.filter(r=>convOK(r)&&(r.fromUid===me||r.toOwner===me)&&!(clrAt(r.id)&&!convMsgs(r.id).length)):[];
 const myBlocked=()=>me?creqs.filter(r=>r.status==='blocked'&&r.blockedBy===me&&(r.fromUid===me||r.toOwner===me)):[];
