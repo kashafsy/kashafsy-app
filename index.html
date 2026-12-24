@@ -497,7 +497,7 @@ const KB=(()=>{
   const save=s=>{sess=s;try{s?localStorage.setItem(LS,JSON.stringify(s)):localStorage.removeItem(LS)}catch(e){}};
   const sub=t=>{try{return JSON.parse(decodeURIComponent(escape(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))))}catch(e){return {}}};
   const fromTok=t=>{const c=sub(t.access_token);return{access_token:t.access_token,refresh_token:t.refresh_token,
-    expires_at:t.expires_at?t.expires_at*1000:Date.now()+(+t.expires_in||3600)*1000,uid:(t.user&&t.user.id)||c.sub,email:(t.user&&t.user.email)||c.email||'',fan:((t.user&&t.user.user_metadata)||c.user_metadata||{}).fan||''}};
+    expires_at:t.expires_at?t.expires_at*1000:Date.now()+(+t.expires_in||3600)*1000,uid:(t.user&&t.user.id)||c.sub,email:(t.user&&t.user.email)||c.email||'',fan:((t.user&&t.user.user_metadata)||c.user_metadata||{}).fan||'',hasPw:!!((t.user&&t.user.user_metadata)||c.user_metadata||{}).has_pw}};
   // رجوع من تسجيل الدخول بـ Google
   let authErr='';
   if(/access_token=/.test(location.hash)){const q=new URLSearchParams(location.hash.slice(1));
@@ -584,7 +584,9 @@ const KB=(()=>{
     sendCode:email=>req('/auth/v1/otp?redirect_to='+encodeURIComponent(location.origin+'/'),{method:'POST',headers:J,body:JSON.stringify({email,create_user:true})}),
     async pw(email,password){const j=await req('/auth/v1/token?grant_type=password',{method:'POST',headers:J,body:JSON.stringify({email,password})});save(fromTok(j))},
     async verify(email,token){const j=await req('/auth/v1/verify',{method:'POST',headers:J,body:JSON.stringify({type:'email',email,token})});save(fromTok(j))},
-    async setPw(password,nonce){await req('/auth/v1/user',{method:'PUT',headers:J,body:JSON.stringify(nonce?{password,nonce}:{password})})},
+    async setPw(password,nonce){await req('/auth/v1/user',{method:'PUT',headers:J,body:JSON.stringify(nonce?{password,nonce,data:{has_pw:true}}:{password,data:{has_pw:true}})});if(sess){sess.hasPw=true;save(sess)}},
+    hasPw(){return !!(sess&&sess.hasPw)},
+    markPw(){if(sess&&!sess.hasPw){sess.hasPw=true;save(sess);req('/auth/v1/user',{method:'PUT',headers:J,body:JSON.stringify({data:{has_pw:true}})}).catch(()=>{})}},
     reauth(){return req('/auth/v1/reauthenticate',{method:'GET'})},
     async setEmail(email){await req('/auth/v1/user?redirect_to='+encodeURIComponent(location.origin+'/'),{method:'PUT',headers:J,body:JSON.stringify({email})})},
     async logoutAll(){try{await req('/auth/v1/logout?scope=global',{method:'POST'})}catch(e){}save(null);location.hash='home';location.reload()},
@@ -865,7 +867,7 @@ document.addEventListener('submit',async e=>{if(!e.target||e.target.id!=='lgF')r
   const F=e.target,em=F.email.value.trim().toLowerCase(),E=$('#lgE'),B=$('#lgB');E.textContent='';
   if(REVIEW_EMAILS.includes(em)&&$('#lgPw').hidden){$('#lgPw').hidden=false;$('#lgMode').hidden=true;B.textContent=''+T("دخول")+'';F.pw.focus();return}
   if(!$('#lgPw').hidden){if(!/^\S+@\S+\.\S+$/.test(em)){E.textContent=''+T("البريد الإلكتروني غير صحيح.")+'';return}if(!F.pw.value){E.textContent=T("اكتب كلمة السر.");F.pw.focus();return}
-    B.disabled=true;B.textContent=''+T("لحظة…")+'';try{await KB.pw(em,F.pw.value);location.hash='me';location.reload()}catch(x){B.disabled=false;B.textContent=''+T("دخول")+'';E.textContent=x.status===429?T("محاولات كثيرة. انتظر قليلاً ثم حاول."):T("الإيميل أو كلمة السر غير صحيحة. إذا ما عندك كلمة سر بعد، ادخل بالرمز وحطّها من الإعدادات.")}return}
+    B.disabled=true;B.textContent=''+T("لحظة…")+'';try{await KB.pw(em,F.pw.value);KB.markPw();location.hash='me';location.reload()}catch(x){B.disabled=false;B.textContent=''+T("دخول")+'';E.textContent=x.status===429?T("محاولات كثيرة. انتظر قليلاً ثم حاول."):T("الإيميل أو كلمة السر غير صحيحة. إذا ما عندك كلمة سر بعد، ادخل بالرمز وحطّها من الإعدادات.")}return}
   if(!$('#lgCode').hidden){const code=F.code.value.replace(/\D/g,'');if(code.length<6){E.textContent=''+T("اكتب الرمز كاملاً.")+'';return}
     B.disabled=true;B.textContent=''+T("لحظة…")+'';
     try{await KB.verify(em,code);location.hash='me';location.reload()}catch(x){B.disabled=false;B.textContent=''+T("دخول")+'';E.textContent=''+T("الرمز غير صحيح أو انتهت صلاحيته. حاول مرة أخرى.")+''}return}
@@ -1130,15 +1132,19 @@ function themeBox(){const b=(v,ic,l)=>`<button data-themeset="${v}" aria-pressed
   return `<div class="panel" style="margin:14px 0 18px;padding:14px"><h3 style="margin:0 0 10px;font-size:17px">${T("المظهر")}</h3><div class="seg" style="margin:0">${b('auto','📱','تلقائي')}${b('light','☀️','نهاري')}${b('dark','🌙','داكن')}</div><p class="meta" style="margin:8px 0 0">${T("«تلقائي» يتبع إعداد جوالك.")}</p></div>`}
 function renderSettings(){const B=$('#setB');if(!B)return;$('#setH').textContent='⚙️ '+T('الإعدادات');$('#setBack').textContent='‹ '+T('حسابي');
   if(!loaded){B.innerHTML='<div class="empty">'+T("جارٍ التحميل…")+'</div>';return}
+  B.innerHTML=setHTML()}
+function setHTML(){
   const row=(attrs,ic,l,v,cls)=>`<button class="srow${cls?' '+cls:''}" ${attrs}><span>${ic}</span><span>${T(l)}</span>${v?`<span class="sv">${v}</span>`:''}</button>`;
-  const look=`<div class="sgrp"><h3>${T("المظهر واللغة")}</h3>${(()=>{const b=(v,ic,l)=>`<button data-themeset="${v}" aria-pressed="${THEME===v}">${ic} ${T(l)}</button>`;return `<div class="seg">${b('auto','📱','تلقائي')}${b('light','☀️','نهاري')}${b('dark','🌙','داكن')}</div>`})()}${row('data-lang','🌐',LANG==='ar'?'English':'العربية','')}</div>`;
+  const look=`<div class="sgrp"><h3>${T("المظهر")}</h3>${(()=>{const b=(v,ic,l)=>`<button data-themeset="${v}" aria-pressed="${THEME===v}">${ic} ${T(l)}</button>`;return `<div class="seg">${b('auto','📱','تلقائي')}${b('light','☀️','نهاري')}${b('dark','🌙','داكن')}</div>`})()}
+  <h3>🌐 ${T("اللغة")}</h3><div class="seg" style="grid-template-columns:1fr 1fr"><button data-langset="ar" aria-pressed="${LANG==='ar'}">العربية</button><button data-langset="en" aria-pressed="${LANG!=='ar'}">English</button></div></div>`;
   const legal=`<p class="note" style="text-align:center"><a href="#terms">${T("شروط الاستخدام")}</a> · <a href="#privacy">${T("سياسة الخصوصية")}</a> · <a href="#impressum">Impressum</a></p>`;
-  if(!me){B.innerHTML=look+`<div class="acts" style="justify-content:center"><button class="btn pri" data-lgn>${T("سجّل الدخول أو أنشئ حساباً")}</button></div>`+legal;return}
+  if(!me)return look+legal;
   const profs=myProfiles();
   const nm={p:'لاعب',c:'نادي',k:'مدرب'};
   const prof=profs.length?`<div class="sgrp"><h3>${T("رقم الهاتف وطريقة التواصل")}</h3>${profs.map(([t,x])=>row(`data-sedit="${t}:${esc(x.id)}"`,t==='c'?'🏟️':t==='k'?'📋':'⚽',esc(x.name)+' · '+T(nm[t]),(t==='p'&&minor(x))?T('رقم وليّ الأمر'):(x.contactPref==='wa'?'WhatsApp':T('داخل التطبيق')))).join('')}
     <p class="meta" style="padding:0 14px 12px;margin:0">${T("اضغط على الملف لتعديل الرقم، وطريقة التواصل، وباقي المعلومات.")}</p></div>`:'';
-  B.innerHTML=`<div class="sgrp"><h3>${T("الحساب")}</h3>${row('data-setmail','✉️','الإيميل',esc(KB.email()))}${row('data-setpw','🔑','كلمة السر','')}${KB.fan()&&!profs.length?row('data-fan','⚽','اسم المشجّع',esc(KB.fan())):''}</div>
+  const pwv=KB.hasPw()?'••••••••':`<span style="color:var(--red);direction:rtl;font-weight:700">⚠️ ${T("أضف كلمة سر لتسجيل الدخول")}</span>`;
+  return `<div class="sgrp"><h3>${T("الحساب")}</h3>${row('data-setmail','✉️','الإيميل',esc(KB.email()))}${row('data-setpw','🔑','كلمة السر',pwv)}${KB.fan()&&!profs.length?row('data-fan','⚽','اسم المشجّع',esc(KB.fan())):''}</div>
   ${prof}${look}
   <div class="sgrp"><h3>${T("الخروج والحذف")}</h3>${row('data-logout','🚪','تسجيل خروج','')}${row('data-logoutall','📵','الخروج من كل الأجهزة','')}${row('data-delall','🗑️','حذف حسابي نهائياً','','danger')}</div>${legal}`}
 function pwForm(){openM(`<h2>🔑 ${T("كلمة السر")}</h2><p class="note">${T("حطّ كلمة سر لتقدر تدخل بالإيميل وكلمة السر بدل الرمز. بتضل تقدر تدخل بالرمز أو بـ Google كمان.")}</p>
@@ -1155,13 +1161,13 @@ document.addEventListener('submit',async e=>{const F=e.target;if(!F||(F.id!=='pw
     b.disabled=true;try{await KB.setEmail(em);closeM();toast(T("أرسلنا رابط التأكيد ✉️ افتح إيميلك واضغطه"))}catch(x){b.disabled=false;E.textContent=/already|registered|exists/i.test(x.message)?T("هاد الإيميل مستخدم بحساب تاني."):x.status===429?T("محاولات كثيرة. انتظر قليلاً ثم حاول."):T("لم يُحفظ.")}return}
   const p1=F.p1.value,p2=F.p2.value,nn=F.nonce.value.replace(/\D/g,'');
   if(p1.length<8){E.textContent=T("كلمة السر لازم تكون 8 أحرف على الأقل.");return}if(p1!==p2){E.textContent=T("كلمتا السر غير متطابقتين.");return}
-  b.disabled=true;try{await KB.setPw(p1,nn||undefined);closeM();toast(T("تم حفظ كلمة السر ✓"))}
+  b.disabled=true;try{await KB.setPw(p1,nn||undefined);closeM();toast(T("تم حفظ كلمة السر ✓"));render()}
   catch(x){b.disabled=false;const m=String(x.message||'')+' '+(x.code||'');
     if(/reauth/i.test(m)&&$('#pwN').hidden){try{await KB.reauth()}catch(y){}$('#pwN').hidden=false;F.nonce.focus();E.textContent=T("للأمان، اكتب رمز التأكيد يلي وصلك عالإيميل، واضغط حفظ مرة تانية.");return}
     E.textContent=/same/i.test(m)?T("هاي نفس كلمة السر القديمة."):/weak|short|characters/i.test(m)?T("كلمة السر ضعيفة. جرّب وحدة أطول فيها أحرف وأرقام."):/nonce|otp|expired|invalid/i.test(m)?T("رمز التأكيد غير صحيح أو انتهت صلاحيته."):T("لم يُحفظ.")}},true);
 function renderMe(){
   if(!loaded){$('#meB').innerHTML='<div class="empty">'+T("جارٍ التحميل…")+'</div>';return}
-  if(!me){$('#meB').innerHTML='<div class="empty">'+T("سجّل الدخول لإنشاء ملفك الشخصي كلاعب أو مدرب أو نادٍ.")+'<div class="acts" style="justify-content:center;margin-top:12px"><button class="btn pri" data-lgn>'+T("سجّل الدخول أو أنشئ حساباً")+'</button></div></div>'+themeBox()+'<p class="note" style="text-align:center;margin-top:18px"><a href="#terms">'+T("شروط الاستخدام")+'</a> · <a href="#privacy">'+T("سياسة الخصوصية")+'</a> · <a href="#impressum">Impressum</a></p><p class="note" style="text-align:center"><button class="lnk" data-lang>🌐 '+(LANG==='ar'?'English':''+T("العربية")+'')+'</button></p>';return}
+  if(!me){$('#meB').innerHTML='<div class="empty">'+T("سجّل الدخول لإنشاء ملفك الشخصي كلاعب أو مدرب أو نادٍ.")+'<div class="acts" style="justify-content:center;margin-top:12px"><button class="btn pri" data-lgn>'+T("سجّل الدخول أو أنشئ حساباً")+'</button></div></div><div style="margin-top:18px">'+setHTML()+'</div>';return}
   const pq=admin?pendingItems():null;
   const queue=admin?`<div class="panel" style="margin-bottom:18px"><h2 class="t" style="margin-top:0">${T("بانتظار المراجعة (")}${pq.av.length+pq.posts.length+pq.rp.length})</h2>
   ${pq.rp.map(r=>{const rb=(()=>{const o=r.by?myProfilesOf(r.by):[];return '<p class="meta">'+T("المُبلِّغ:")+' '+(o.length?o.map(([t,x])=>`<span class="clink" role="link" tabindex="0" data-cgo="${PFX[t]||t}-${esc(x.id)}">${esc(x.name)}</span>`).join('، '):T("حساب بدون ملف شخصي"))+'</p>'})();if(r.tt==='message')return `<div class="rv"><div><b>${T("بلاغ:")} ${esc(r.reason)}</b><p class="meta">${T("على رسالة خاصة")} · ${ago(r.at)}${r.det?' · '+esc(r.det):''}</p>${rb}</div><button class="btn gh" data-viewmsg="${esc(r.tid)}">${T("عرض الرسالة")}</button><button class="mini" style="color:var(--mute)" data-dismiss="${esc(r.id)}">${T("تجاهل")}</button></div>`;
@@ -1174,9 +1180,7 @@ function renderMe(){
   $('#meB').innerHTML=fanH+queue+`${mp.length||mc.length||mk.length?`<div class="mine">${mp.map(x=>pCard(x)+miniCpl('p',x)).join('')}${mk.map(x=>kCard(x)+miniCpl('k',x)).join('')}${mc.map(c=>`<button class="ccard" data-go="c-${esc(c.id)}"><span class="av club">${av(c)}</span><div><h3>${esc(c.name)}</h3><p class="meta">${esc(LVL[c.level]||'')} · ${esc(TC(c.city))}</p></div></button>`+miniCpl('c',c)).join('')}</div><h2 class="t">${T("أضف حساباً آخر")}</h2>`:'<p>'+T("ماذا تريد أن تفعل؟")+'</p>'}
   <div class="choose"><button data-newp><b>${T("أنا لاعب")}</b><span class="meta">${T("أنشئ ملفك الشخصي وانشر أهدافك")}</span></button><button data-newc><b>${T("أنا نادٍ")}</b><span class="meta">${T("انشر إعلانات وابحث عن لاعبين")}</span></button><button data-newk style="grid-column:1/-1"><b>${T("أنا مدرب")}</b><span class="meta">${T("اعرض خبرتك وشهاداتك ودع الأندية تجدك")}</span></button></div>
   ${isStandalone()?'':'<button class="btn gh" data-install style="width:100%;margin-top:18px">'+T("📲 ثبّت كشّاف على شاشتك الرئيسية")+'</button>'}
-  <button class="btn gh" data-go="settings" style="width:100%;margin-top:18px;font-weight:700">⚙️ ${T("الإعدادات")} <span class="meta">· ${T("كلمة السر، الإيميل، الرقم، المظهر، الخروج")}</span></button>
-  <p class="note" style="text-align:center;margin-top:12px">${T("مسجّل الدخول بـ")} <span dir="ltr">${esc(KB.email())}</span></p>
-  <p class="note" style="text-align:center"><a href="#terms">${T("شروط الاستخدام")}</a> · <a href="#privacy">${T("سياسة الخصوصية")}</a> · <a href="#impressum">Impressum</a> · <button class="lnk" data-lang>🌐 ${LANG==='ar'?'English':''+T("العربية")+''}</button></p>`;
+  <h2 class="t" style="margin-top:22px">⚙️ ${T("الإعدادات")}</h2>${setHTML()}`;
 }
 
 function openM(h,full){$('#mB').innerHTML=h;$('#mS .sheet').classList.toggle('full',!!full);$('#mS').hidden=false;document.body.style.overflow='hidden'}
@@ -1382,6 +1386,7 @@ document.addEventListener('click',async e=>{
       try{if(navigator.canShare&&navigator.canShare({files:[fl]})){await navigator.share({files:[fl]});return}}catch(e){if(e&&e.name==='AbortError')return}
       try{const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='kashaf-card.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast(''+T("تم حفظ البطاقة ✓")+'')}catch(e){toast(''+T("اضغط مطوّلاً على الصورة واحفظها")+'')}},'image/png')}
   else if(d.cact){const pid=cur?cur.slice(2):'',t2=cur?cur[0]:'';if(d.cact==='post')postForm(t2,pid);else if(d.cact==='ad')adForm(pid);else ({p:()=>playerForm(players.find(p=>p.id===pid)),k:()=>coachForm(coaches.find(k=>k.id===pid)),c:()=>clubForm(clubs.find(c=>c.id===pid))})[t2]?.()}
+  else if(d.langset){if(d.langset!==LANG){try{localStorage.setItem('kashaf_lang',d.langset)}catch(x){}location.reload()}}
   else if('lgmode'in d){const P=$('#lgPw'),C=$('#lgCode'),B=$('#lgB');if(!P||!C)return;const toPw=P.hidden;P.hidden=!toPw;C.hidden=true;const F=$('#lgF');F.email.readOnly=false;$('#lgE').textContent='';
     B.textContent=toPw?T("دخول"):T("أرسل رمز الدخول");t.innerHTML=toPw?'✉️ '+T("الدخول برمز على الإيميل"):'🔑 '+T("الدخول بكلمة السر");if(toPw)F.pw.focus()}
   else if('setpw'in d)pwForm();
