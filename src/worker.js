@@ -1,5 +1,6 @@
 // كشّاف: Worker صغير — رفع وعرض الصور والفيديوهات من Cloudflare R2 (بدون رسوم تحميل) + إرسال الإشعارات
 import { send as pushSend } from './webpush.js';
+import { send as fcmSend, isApp } from './fcm.js';
 const SB = 'https://htkpxrcrpvtaklaegjgp.supabase.co';
 const KEY = 'sb_publishable_52590jumF112-DpvH1ZnwQ_7QPb9y6L'; // المفتاح العام (publishable) فقط
 const MAX = 50 * 1024 * 1024;
@@ -58,16 +59,21 @@ export default {
       if (sec.length !== env.PUSH_SECRET.length || sec !== env.PUSH_SECRET) return json({ error: 'forbidden' }, 403);
       let j; try { j = await req.json(); } catch (e) { return json({ error: 'json' }, 400); }
       const subs = (Array.isArray(j.subs) ? j.subs : []).slice(0, 10).filter(s => s && /^https:\/\//.test(s.endpoint || '') && s.keys && s.keys.p256dh && s.keys.auth);
-      const payload = JSON.stringify({ title: String(j.title || 'كشّاف').slice(0, 80), body: String(j.body || '').slice(0, 200), url: /^\/[\w#\/?=&.-]*$/.test(j.url || '') ? j.url : '/', tag: String(j.tag || '').slice(0, 60) });
+      const msg = { title: String(j.title || 'كشّاف').slice(0, 80), body: String(j.body || '').slice(0, 200), url: /^\/[\w#\/?=&.-]*$/.test(j.url || '') ? j.url : '/', tag: String(j.tag || '').slice(0, 60) };
+      const payload = JSON.stringify(msg);
       const jwk = JSON.parse(env.VAPID_PRIVATE_JWK);
       const gone = [];
-      let sent = 0;
+      let sent = 0, fcmError;
       await Promise.all(subs.map(async s => {
+        if (isApp(s)) { // تطبيق Android
+          try { if (await fcmSend(s, msg, env.FCM_SERVICE_ACCOUNT) === 'gone') gone.push(s.endpoint); else sent++; } catch (e) { fcmError = e.message; console.warn(e.message); }
+          return;
+        }
         try { const r = await pushSend(s, payload, jwk, 'mailto:kontakt@kashafsy.com', { topic: (j.tag || '').replace(/[^\w-]/g, '').slice(0, 32) || undefined });
           if (r.status === 404 || r.status === 410) gone.push(s.endpoint); else if (r.ok) sent++; } catch (e) {}
       }));
       if (gone.length) { try { await fetch(SB + '/rest/v1/rpc/push_gone', { method: 'POST', headers: { apikey: KEY, 'content-type': 'application/json' }, body: JSON.stringify({ sec: env.PUSH_SECRET, eps: gone }) }); } catch (e) {} }
-      return json({ sent, gone: gone.length });
+      return json({ sent, gone: gone.length, fcmError });
     }
 
     if (p.startsWith('/m/') && (req.method === 'GET' || req.method === 'HEAD')) {
